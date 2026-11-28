@@ -1,3 +1,66 @@
+## [3.248.1](https://github.com/tolgee/tolgee-platform/compare/v3.248.0...v3.248.1) (2026-11-27)
+
+
+### Bug Fixes
+
+* describe the export response as binary in the API spec ([#4078](https://github.com/tolgee/tolgee-platform/issues/4078)) ([31a4061](https://github.com/tolgee/tolgee-platform/commit/31a4061a93aed6e3687d7d58b383eeadb3f4205e))
+
+# [3.248.0](https://github.com/tolgee/tolgee-platform/compare/v3.247.0...v3.248.0) (2026-11-27)
+
+
+### Features
+
+* copy a translation to the clipboard from the translations view ([#4094](https://github.com/tolgee/tolgee-platform/issues/4094)) ([c4523ce](https://github.com/tolgee/tolgee-platform/commit/c4523ce02a35aa841c2c2803ed43896944363c25))
+
+# [3.247.0](https://github.com/tolgee/tolgee-platform/compare/v3.246.5...v3.247.0) (2026-11-27)
+
+
+### Bug Fixes
+
+* language-aware QA checks to reduce false positives ([#4095](https://github.com/tolgee/tolgee-platform/issues/4095)) ([66f1c44](https://github.com/tolgee/tolgee-platform/commit/66f1c4426888cea4144ad7590f1f356de5a74720)), closes [#4080](https://github.com/tolgee/tolgee-platform/issues/4080)
+
+
+### Features
+
+* hidden features (404 when missing, hidden in limited views) ([#4062](https://github.com/tolgee/tolgee-platform/issues/4062)) ([cceec82](https://github.com/tolgee/tolgee-platform/commit/cceec82aa6e35f5a20710f65ae25f70935644587)), closes [#3984](https://github.com/tolgee/tolgee-platform/issues/3984) [#3990](https://github.com/tolgee/tolgee-platform/issues/3990) [#3995](https://github.com/tolgee/tolgee-platform/issues/3995) [tolgee/billing#355](https://github.com/tolgee/billing/issues/355)
+
+## [3.246.5](https://github.com/tolgee/tolgee-platform/compare/v3.246.4...v3.246.5) (2026-11-26)
+
+
+### Bug Fixes
+
+* pin DNS for content storage S3 client ([#4049](https://github.com/tolgee/tolgee-platform/issues/4049)) ([9274985](https://github.com/tolgee/tolgee-platform/commit/9274985865b63a3d0a6cd0f4ffc30e15e2bc07e3))
+* treat empty export filter lists as no filter ([#4079](https://github.com/tolgee/tolgee-platform/issues/4079)) ([8a58959](https://github.com/tolgee/tolgee-platform/commit/8a5895965aaa521cf01c9e47c377c1d689dbcee4))
+* use Taiwanese flag for Traditional Chinese ([#4093](https://github.com/tolgee/tolgee-platform/issues/4093)) ([e2bf080](https://github.com/tolgee/tolgee-platform/commit/e2bf0805ba1b73c808ea04c7e1841580439bc0ec)), closes [tolgee/language-util#3](https://github.com/tolgee/language-util/issues/3)
+
+## [3.246.4](https://github.com/tolgee/tolgee-platform/compare/v3.246.3...v3.246.4) (2026-11-25)
+
+
+### Bug Fixes
+
+* allow billing's AcquisitionLinkInterceptor in the MCP coverage guard ([#4090](https://github.com/tolgee/tolgee-platform/issues/4090)) ([340595e](https://github.com/tolgee/tolgee-platform/commit/340595e2729f325089e3f63b1cabb8068e5f872d)), closes [#4086](https://github.com/tolgee/tolgee-platform/issues/4086)
+
+## [3.246.3](https://github.com/tolgee/tolgee-platform/compare/v3.246.2...v3.246.3) (2026-11-25)
+
+
+### Bug Fixes
+
+* bump PostgreSQL JDBC driver to 42.7.15 to patch Snyk-reported vulnerabilities ([#4089](https://github.com/tolgee/tolgee-platform/issues/4089)) ([78d1012](https://github.com/tolgee/tolgee-platform/commit/78d10129cdb8f4e32dcd9c96b9b8083925583a12))
+
+## [3.246.2](https://github.com/tolgee/tolgee-platform/compare/v3.246.1...v3.246.2) (2026-11-25)
+
+
+### Bug Fixes
+
+* bump Spring Boot to 4.1.3 to patch Snyk-reported vulnerabilities ([#4088](https://github.com/tolgee/tolgee-platform/issues/4088)) ([b458ad6](https://github.com/tolgee/tolgee-platform/commit/b458ad642098926e135f21b82a2888b5ca6f9b5c)), closes [spring-projects/spring-framework#37517](https://github.com/spring-projects/spring-framework/issues/37517)
+
+## [3.246.1](https://github.com/tolgee/tolgee-platform/compare/v3.246.0...v3.246.1) (2026-11-24)
+
+
+### Bug Fixes
+
+* run MCP tools through facades shared with REST controllers ([#4086](https://github.com/tolgee/tolgee-platform/issues/4086)) ([65eaa48](https://github.com/tolgee/tolgee-platform/commit/65eaa480f1fde3f91910f01ee92ca2c91fcd0a0e))
+
 # [3.246.0](https://github.com/tolgee/tolgee-platform/compare/v3.245.2...v3.246.0) (2026-11-19)
 
 
