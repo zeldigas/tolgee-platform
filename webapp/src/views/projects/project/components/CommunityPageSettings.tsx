@@ -14,6 +14,7 @@ import { useProject } from 'tg.hooks/useProject';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { components } from 'tg.service/apiSchema.generated';
 import { CommunityInContextDialog } from 'tg.views/projects/project/components/CommunityInContextDialog';
+import { CommunityOssFreePlanNote } from 'tg.views/projects/project/components/CommunityOssFreePlanNote';
 import { CommunitySetupStepper } from 'tg.views/projects/project/components/CommunitySetupStepper';
 import { CommunityShareDialog } from 'tg.views/projects/project/components/CommunityShareDialog';
 import { CommunityTextDialog } from 'tg.views/projects/project/components/CommunityTextDialog';
@@ -133,9 +134,8 @@ export const CommunityPageSettings = (props: {
         projectId={project.id}
         shared={values.communityShared}
         saving={communityPageLoadable.isLoading}
-        onSave={(communityShared) =>
-          saveCommunityPage({ communityShared }, closeEditor)
-        }
+        onDone={() => saveCommunityPage({ communityShared: true }, closeEditor)}
+        onClose={closeEditorUnlessSaving}
       />
     ),
   };
@@ -238,6 +238,7 @@ export const CommunityPageSettings = (props: {
           ))}
         </Box>
       </Collapse>
+      <CommunityOssFreePlanNote />
       {editing && editors[editing]}
       {props.setupOpen && props.canEdit && (
         <CommunitySetupStepper

@@ -4858,6 +4858,7 @@ export interface components {
       /** @enum {string} */
       priority?: "LOW" | "HIGH";
       reasoningEffort?: string;
+      thinking?: string;
       /** @enum {string} */
       type: "OPENAI" | "OPENAI_AZURE" | "TOLGEE" | "ANTHROPIC" | "GOOGLE_AI";
     };
@@ -4872,6 +4873,7 @@ export interface components {
       /** @enum {string} */
       priority?: "LOW" | "HIGH";
       reasoningEffort?: string;
+      thinking?: string;
       /** @enum {string} */
       type: "OPENAI" | "OPENAI_AZURE" | "TOLGEE" | "ANTHROPIC" | "GOOGLE_AI";
     };
@@ -21030,6 +21032,8 @@ export interface operations {
         filterTranslatedInLang?: string;
         /** Selects only keys, where translation was auto translated for specified languages. */
         filterAutoTranslatedInLang?: string[];
+        /** Narrows `filterAutoTranslatedInLang` to translations auto translated by translation memory or by machine translation. Has no effect without `filterAutoTranslatedInLang`. */
+        filterAutoTranslatedBy?: "TRANSLATION_MEMORY" | "MACHINE_TRANSLATION";
         /** Selects only keys with screenshots */
         filterHasScreenshot?: boolean;
         /** Selects only keys without screenshots */
@@ -21177,6 +21181,18 @@ export interface operations {
          * patterns may be provided per parameter; violations fail with 400.
          */
         filterNoTranslationPattern?: string[];
+        /**
+         * Selects only keys with a comment on a translation in any of the returned languages
+         * matching the provided pattern. Each pattern can be matched by a different comment.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterCommentPattern?: string[];
+        /**
+         * Selects only keys with no comment on a translation in any of the returned languages
+         * matching the provided pattern. Keys without comments always match.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterNoCommentPattern?: string[];
         /** Selects only keys with provided tag */
         filterTag?: string[];
         /** Selects only keys without provided tag */
@@ -21323,6 +21339,8 @@ export interface operations {
         filterTranslatedInLang?: string;
         /** Selects only keys, where translation was auto translated for specified languages. */
         filterAutoTranslatedInLang?: string[];
+        /** Narrows `filterAutoTranslatedInLang` to translations auto translated by translation memory or by machine translation. Has no effect without `filterAutoTranslatedInLang`. */
+        filterAutoTranslatedBy?: "TRANSLATION_MEMORY" | "MACHINE_TRANSLATION";
         /** Selects only keys with screenshots */
         filterHasScreenshot?: boolean;
         /** Selects only keys without screenshots */
@@ -21470,6 +21488,18 @@ export interface operations {
          * patterns may be provided per parameter; violations fail with 400.
          */
         filterNoTranslationPattern?: string[];
+        /**
+         * Selects only keys with a comment on a translation in any of the returned languages
+         * matching the provided pattern. Each pattern can be matched by a different comment.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterCommentPattern?: string[];
+        /**
+         * Selects only keys with no comment on a translation in any of the returned languages
+         * matching the provided pattern. Keys without comments always match.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterNoCommentPattern?: string[];
         /** Selects only keys with provided tag */
         filterTag?: string[];
         /** Selects only keys without provided tag */
@@ -21660,6 +21690,8 @@ export interface operations {
         filterTranslatedInLang?: string;
         /** Selects only keys, where translation was auto translated for specified languages. */
         filterAutoTranslatedInLang?: string[];
+        /** Narrows `filterAutoTranslatedInLang` to translations auto translated by translation memory or by machine translation. Has no effect without `filterAutoTranslatedInLang`. */
+        filterAutoTranslatedBy?: "TRANSLATION_MEMORY" | "MACHINE_TRANSLATION";
         /** Selects only keys with screenshots */
         filterHasScreenshot?: boolean;
         /** Selects only keys without screenshots */
@@ -21807,6 +21839,18 @@ export interface operations {
          * patterns may be provided per parameter; violations fail with 400.
          */
         filterNoTranslationPattern?: string[];
+        /**
+         * Selects only keys with a comment on a translation in any of the returned languages
+         * matching the provided pattern. Each pattern can be matched by a different comment.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterCommentPattern?: string[];
+        /**
+         * Selects only keys with no comment on a translation in any of the returned languages
+         * matching the provided pattern. Keys without comments always match.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterNoCommentPattern?: string[];
         /** Selects only keys with provided tag */
         filterTag?: string[];
         /** Selects only keys without provided tag */
@@ -27868,6 +27912,8 @@ export interface operations {
         filterTranslatedInLang?: string;
         /** Selects only keys, where translation was auto translated for specified languages. */
         filterAutoTranslatedInLang?: string[];
+        /** Narrows `filterAutoTranslatedInLang` to translations auto translated by translation memory or by machine translation. Has no effect without `filterAutoTranslatedInLang`. */
+        filterAutoTranslatedBy?: "TRANSLATION_MEMORY" | "MACHINE_TRANSLATION";
         /** Selects only keys with screenshots */
         filterHasScreenshot?: boolean;
         /** Selects only keys without screenshots */
@@ -28015,6 +28061,18 @@ export interface operations {
          * patterns may be provided per parameter; violations fail with 400.
          */
         filterNoTranslationPattern?: string[];
+        /**
+         * Selects only keys with a comment on a translation in any of the returned languages
+         * matching the provided pattern. Each pattern can be matched by a different comment.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterCommentPattern?: string[];
+        /**
+         * Selects only keys with no comment on a translation in any of the returned languages
+         * matching the provided pattern. Keys without comments always match.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterNoCommentPattern?: string[];
         /** Selects only keys with provided tag */
         filterTag?: string[];
         /** Selects only keys without provided tag */
@@ -28373,6 +28431,8 @@ export interface operations {
         filterTranslatedInLang?: string;
         /** Selects only keys, where translation was auto translated for specified languages. */
         filterAutoTranslatedInLang?: string[];
+        /** Narrows `filterAutoTranslatedInLang` to translations auto translated by translation memory or by machine translation. Has no effect without `filterAutoTranslatedInLang`. */
+        filterAutoTranslatedBy?: "TRANSLATION_MEMORY" | "MACHINE_TRANSLATION";
         /** Selects only keys with screenshots */
         filterHasScreenshot?: boolean;
         /** Selects only keys without screenshots */
@@ -28520,6 +28580,18 @@ export interface operations {
          * patterns may be provided per parameter; violations fail with 400.
          */
         filterNoTranslationPattern?: string[];
+        /**
+         * Selects only keys with a comment on a translation in any of the returned languages
+         * matching the provided pattern. Each pattern can be matched by a different comment.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterCommentPattern?: string[];
+        /**
+         * Selects only keys with no comment on a translation in any of the returned languages
+         * matching the provided pattern. Keys without comments always match.
+         * Pattern syntax and limits are the same as for `filterKeyPattern`.
+         */
+        filterNoCommentPattern?: string[];
         /** Selects only keys with provided tag */
         filterTag?: string[];
         /** Selects only keys without provided tag */

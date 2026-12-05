@@ -1,6 +1,7 @@
 package io.tolgee.service.queryBuilders.translationViewBuilder
 
 import io.tolgee.dtos.cacheable.LanguageDto
+import io.tolgee.dtos.request.translation.AutoTranslatedBy
 import io.tolgee.dtos.request.translation.TranslationFilterByLabel
 import io.tolgee.dtos.request.translation.TranslationFilterByQaCheckType
 import io.tolgee.dtos.request.translation.TranslationFilterByState
@@ -76,9 +77,18 @@ class QueryTranslationFiltering(
   fun applyAutoTranslatedFilter() {
     val langIds = languageIdsForTags(params.filterAutoTranslatedInLang) ?: return
     queryBase.translationConditions.add(
-      buildTranslationExists(langIds) { t -> cb.isTrue(t.get(Translation_.auto)) },
+      buildTranslationExists(langIds) { t ->
+        cb.and(cb.isTrue(t.get(Translation_.auto)), autoTranslatedByCondition(t))
+      },
     )
   }
+
+  private fun autoTranslatedByCondition(t: Root<Translation>): Predicate =
+    when (params.filterAutoTranslatedBy) {
+      null -> cb.conjunction()
+      AutoTranslatedBy.TRANSLATION_MEMORY -> cb.isNull(t.get(Translation_.mtProvider))
+      AutoTranslatedBy.MACHINE_TRANSLATION -> cb.isNotNull(t.get(Translation_.mtProvider))
+    }
 
   /** `filterUntranslatedInLang` — single-language `NOT EXISTS` of a non-empty row. */
   fun applyUntranslatedInLangFilter() {
@@ -107,13 +117,17 @@ class QueryTranslationFiltering(
   /** `filterHasCommentsInLang` — collapsed, over `TranslationComment`. */
   fun applyHasCommentsFilter() {
     val langIds = languageIdsForTags(params.filterHasCommentsInLang) ?: return
-    queryBase.translationConditions.add(buildCommentExists(langIds, unresolvedOnly = false))
+    queryBase.translationConditions.add(buildCommentExists(langIds))
   }
 
   /** `filterHasUnresolvedCommentsInLang` — collapsed, `state = NEEDS_RESOLUTION`. */
   fun applyHasUnresolvedCommentsFilter() {
     val langIds = languageIdsForTags(params.filterHasUnresolvedCommentsInLang) ?: return
-    queryBase.translationConditions.add(buildCommentExists(langIds, unresolvedOnly = true))
+    queryBase.translationConditions.add(
+      buildCommentExists(langIds) {
+        cb.equal(it.get(TranslationComment_.state), TranslationCommentState.NEEDS_RESOLUTION)
+      },
+    )
   }
 
   /** `filterHasSuggestionsInLang` — collapsed, over `TranslationSuggestion`, `state = ACTIVE`. */
@@ -285,9 +299,9 @@ class QueryTranslationFiltering(
       extraConditions = { listOf(extra(it)) },
     )
 
-  private fun buildCommentExists(
+  fun buildCommentExists(
     languageIds: List<Long>,
-    unresolvedOnly: Boolean,
+    extra: (Root<TranslationComment>) -> Predicate = { cb.conjunction() },
   ): Predicate =
     buildExistsOrIn(
       TranslationComment::class.java,
@@ -296,13 +310,7 @@ class QueryTranslationFiltering(
         it.get(TranslationComment_.translation).get(Translation_.language).get(Language_.id)
       },
       languageIds = languageIds,
-      extraConditions = { tc ->
-        if (unresolvedOnly) {
-          listOf(cb.equal(tc.get(TranslationComment_.state), TranslationCommentState.NEEDS_RESOLUTION))
-        } else {
-          emptyList()
-        }
-      },
+      extraConditions = { listOf(extra(it)) },
     )
 
   private fun buildActiveSuggestionExists(languageIds: List<Long>): Predicate =

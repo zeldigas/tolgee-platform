@@ -4,8 +4,10 @@ import { communityStatsData } from '../../common/apiCalls/testData/testData';
 import { gcy } from '../../common/shared';
 import { waitForGlobalLoading } from '../../common/loading';
 import { E2CommunityPageSettings } from '../../compounds/projectSettings/E2CommunityPageSettings';
+import { E2CommunityPage } from '../../compounds/E2CommunityPage';
 
 const settings = new E2CommunityPageSettings();
+const communityPage = new E2CommunityPage();
 
 const OWNER = 'communityStatsOwner';
 const PROJECT_NAME = 'Community Stats Demo';
@@ -46,6 +48,24 @@ describe('Community project page', () => {
           .should('have.attr', 'href')
           .and('include', `/community/contributors?period=${period}`);
       });
+  });
+
+  it('shows the contributor card when hovering a top contributor', () => {
+    visitPage();
+    communityPage.hoverLastTopContributor().then((userId) => {
+      gcy('contributor-popover-card').should('be.visible');
+      gcy('community-contributor-card-contributions').should('be.visible');
+      const languagesEverySeededSuggesterUses = 3;
+      gcy('community-contributor-card-flag').should(
+        'have.length',
+        languagesEverySeededSuggesterUses
+      );
+      gcy('community-contributor-card-profile-link').should(
+        'have.attr',
+        'href',
+        `/users/${userId}`
+      );
+    });
   });
 
   const stubRecentTopTotal = (total: number) => {
@@ -137,6 +157,55 @@ describe('Community project page', () => {
     gcy('project-settings-community-page-item').should('not.be.visible');
   });
 
+  it('does not look up the plan when billing is disabled', () => {
+    cy.intercept('GET', '**/billing/subscription').as('subscription');
+    visitSettings();
+    gcy('project-settings-community-page').should('be.visible');
+    gcy('project-settings-community-oss-note').should('not.exist');
+    cy.get('@subscription.all').should('have.length', 0);
+  });
+
+  const stubCloudPlan = (plan: { free: boolean; nonCommercial: boolean }) => {
+    cy.intercept('GET', '**/v2/public/initial-data', (req) =>
+      req.continue((res) => {
+        res.body.serverConfiguration.billing.enabled = true;
+      })
+    );
+    cy.intercept('GET', '**/billing/subscription', {
+      body: { plan },
+    }).as('subscription');
+  };
+
+  it('hides the free plan note when the organization is on a paid plan', () => {
+    stubCloudPlan({ free: false, nonCommercial: false });
+    visitSettings();
+    cy.wait('@subscription');
+    gcy('project-settings-community-page').should('be.visible');
+    gcy('project-settings-community-oss-note').should('not.exist');
+  });
+
+  it('hides the free plan note when the organization already has a non-commercial plan', () => {
+    stubCloudPlan({ free: true, nonCommercial: true });
+    visitSettings();
+    cy.wait('@subscription');
+    gcy('project-settings-community-page').should('be.visible');
+    gcy('project-settings-community-oss-note').should('not.exist');
+  });
+
+  it('shows the free plan note on the free plan, also with the box collapsed', () => {
+    stubCloudPlan({ free: true, nonCommercial: false });
+    visitSettings();
+    gcy('project-settings-community-oss-note').should('be.visible');
+    gcy('project-settings-community-oss-note-link').should(
+      'have.attr',
+      'href',
+      'mailto:sales@tolgee.io'
+    );
+    gcy('project-settings-community-page-toggle').click();
+    gcy('project-settings-community-page-item').should('not.be.visible');
+    gcy('project-settings-community-oss-note').should('be.visible');
+  });
+
   it('keeps a rejected save open with the typed text', () => {
     visitSettings();
     cy.intercept('PUT', '**/community-page', {
@@ -192,14 +261,27 @@ describe('Community project page', () => {
     );
   });
 
-  it('marks the project page as shared', () => {
+  it('marks the project page as shared, then offers only Close', () => {
     visitSettings();
     settings.openEditor('share');
     gcy('community-share-link')
       .invoke('val')
       .should('contain', `/projects/${projectId}/community`);
-    gcy('community-share-mark-shared').find('input').click();
+    gcy('community-share-done').click();
+    gcy('community-share-dialog').should('not.exist');
+    settings.getItemState('share').should('have.attr', 'data-cy-done', 'true');
+
+    settings.openEditor('share');
+    gcy('community-share-done').should('not.exist');
     gcy('community-share-close').click();
-    settings.getItemStates(true).should('have.length', 1);
+    gcy('community-share-dialog').should('not.exist');
+  });
+
+  it('leaves the share step undone when the dialog is closed', () => {
+    visitSettings();
+    settings.openEditor('share');
+    gcy('community-share-dialog-close').click();
+    gcy('community-share-dialog').should('not.exist');
+    settings.getItemState('share').should('have.attr', 'data-cy-done', 'false');
   });
 });

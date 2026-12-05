@@ -303,6 +303,7 @@ declare namespace DataCy {
         "community-in-context-info": true;
         "community-in-context-switch": true;
         "community-language-base": true;
+        "community-language-flag-more": true;
         "community-language-not-started": true;
         "community-language-row": true;
         "community-language-translations-button": true;
@@ -345,8 +346,9 @@ declare namespace DataCy {
         "community-setup-step": true;
         "community-share-close": true;
         "community-share-dialog": true;
+        "community-share-dialog-close": true;
+        "community-share-done": true;
         "community-share-link": true;
-        "community-share-mark-shared": true;
         "community-share-snippet": true;
         "community-share-tab-html": true;
         "community-share-tab-markdown": true;
@@ -374,6 +376,8 @@ declare namespace DataCy {
         "content-delivery-storage-selector-item": true;
         "content-delivery-subtitle": true;
         "content-delivery-zip-export-checkbox": true;
+        "contributor-popover-card": true;
+        "contributor-popover-card-no-stats": true;
         "create-edit-glossary-cancel": true;
         "create-edit-glossary-dialog": true;
         "create-edit-glossary-submit": true;
@@ -503,6 +507,7 @@ declare namespace DataCy {
         "glossary-term-preview-edit-button": true;
         "glossary-term-preview-edit-input": true;
         "glossary-term-preview-empty-description": true;
+        "glossary-term-preview-glossary-name": true;
         "glossary-term-preview-save-button": true;
         "glossary-term-preview-source-text": true;
         "glossary-term-preview-target-text": true;
@@ -882,6 +887,8 @@ declare namespace DataCy {
         "project-settings-branches-remove-button": true;
         "project-settings-branches-rename-button": true;
         "project-settings-button": true;
+        "project-settings-community-oss-note": true;
+        "project-settings-community-oss-note-link": true;
         "project-settings-community-page": true;
         "project-settings-community-page-edit": true;
         "project-settings-community-page-item": true;
@@ -1016,8 +1023,6 @@ declare namespace DataCy {
         "submenu-item": true;
         "suggestion-action": true;
         "suggestion-author": true;
-        "suggestion-author-card": true;
-        "suggestion-author-card-no-stats": true;
         "suggestion-author-tooltip": true;
         "suggestions-list": true;
         "suggestions-show-all": true;
@@ -1205,6 +1210,7 @@ declare namespace DataCy {
         "translations-filter-apply-for-expand": true;
         "translations-filter-apply-for-language": true;
         "translations-filter-apply-no-base": true;
+        "translations-filter-auto-translated-by": true;
         "translations-filter-select": true;
         "translations-filter-select-clear": true;
         "translations-filter-task-status": true;
