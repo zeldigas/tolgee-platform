@@ -25,6 +25,14 @@ export interface paths {
   "/api/public/invitation_info/{code}": {
     get: operations["invitationInfo"];
   };
+  "/api/public/passkey/authentication-options": {
+    /** Returns WebAuthn options for navigator.credentials.get() without allowed credentials, so the browser offers the user's discoverable passkeys. Send the assertion to /api/public/passkey/login. */
+    post: operations["getPasskeyLoginOptions"];
+  };
+  "/api/public/passkey/login": {
+    /** Verifies the passkey assertion and returns a super JWT */
+    post: operations["loginWithPasskey"];
+  };
   "/api/public/reset_password_request": {
     post: operations["resetPasswordRequest"];
   };
@@ -1253,6 +1261,10 @@ export interface paths {
   "/v2/public/export-info/formats": {
     get: operations["get_20"];
   };
+  "/v2/public/image-upload": {
+    /** Unauthenticated. Authorization is the short-lived signed `token` issued by the `get_image_upload_url` MCP tool. Returns the `uploadedImageId` to use with create_keys / add_key_screenshots. */
+    post: operations["uploadWithToken"];
+  };
   "/v2/public/initial-data": {
     /** Returns initial data required by the UI to load */
     get: operations["get_19"];
@@ -1375,6 +1387,32 @@ export interface paths {
     put: operations["enableMfa"];
     /** Disables TOTP-based two-factor authentication. Invalidates all previous sessions upon success. */
     delete: operations["disableMfa"];
+  };
+  "/v2/user/passkeys": {
+    /** Returns passkeys of the current user */
+    get: operations["listPasskeys"];
+    /** Stores a passkey created by the browser for a challenge from /v2/user/passkeys/registration-options. The passkey can then be used to sign in. */
+    post: operations["registerPasskey"];
+  };
+  "/v2/user/passkeys/authentication-options": {
+    /** Returns WebAuthn options for confirming a sensitive operation with a passkey. Send the assertion as `passkey` to /v2/user/generate-super-token. */
+    post: operations["getPasskeyAuthenticationOptions"];
+  };
+  "/v2/user/passkeys/prompt-skipped": {
+    /** Records that the user declined the offer to add a passkey. The offer is made again on the same occasion 3 days after the first skip, 14 days after the second one and 90 days after each later one. A call made while the offer is still skipped changes nothing. */
+    put: operations["skipPasskeyPrompt"];
+  };
+  "/v2/user/passkeys/registration-options": {
+    /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id. The caller proves their identity with the current password, and with a TOTP code when TOTP is enabled. An existing passkey is not accepted as a proof. */
+    post: operations["getPasskeyRegistrationOptions"];
+  };
+  "/v2/user/passkeys/review-confirmed": {
+    /** Confirms that the user has reviewed their passkeys after their password was changed or reset. */
+    put: operations["confirmPasskeysReview"];
+  };
+  "/v2/user/passkeys/{id}": {
+    put: operations["renamePasskey"];
+    delete: operations["deletePasskey"];
   };
   "/v2/user/password": {
     /** Updates current user's password. Invalidates all previous sessions upon success. */
@@ -1631,6 +1669,21 @@ export interface components {
         | "branch.management"
         | "branch.protected-modify"
         | "organization-quotas.view"
+        | "organization-members.view"
+        | "organization-members.manage"
+        | "organization-usage.view"
+        | "organization-projects.create"
+        | "organization-settings.manage"
+        | "organization.delete"
+        | "organization-slack.manage"
+        | "organization-ai.manage"
+        | "organization-glossaries.manage"
+        | "organization-glossary-terms.manage"
+        | "organization-translation-memory.view"
+        | "organization-translation-memory.manage"
+        | "organization-translation-memory-entries.manage"
+        | "organization-billing.view"
+        | "organization-billing.manage"
       )[];
       /**
        * @description List of languages user can change state to. If null, changing state of all language values is permitted.
@@ -1721,6 +1774,21 @@ export interface components {
         | "branch.management"
         | "branch.protected-modify"
         | "organization-quotas.view"
+        | "organization-members.view"
+        | "organization-members.manage"
+        | "organization-usage.view"
+        | "organization-projects.create"
+        | "organization-settings.manage"
+        | "organization.delete"
+        | "organization-slack.manage"
+        | "organization-ai.manage"
+        | "organization-glossaries.manage"
+        | "organization-glossary-terms.manage"
+        | "organization-translation-memory.view"
+        | "organization-translation-memory.manage"
+        | "organization-translation-memory-entries.manage"
+        | "organization-billing.view"
+        | "organization-billing.manage"
       )[];
       /**
        * @description List of languages user can view. If null, all languages view is permitted.
@@ -1787,6 +1855,11 @@ export interface components {
       authType?: "GOOGLE" | "GITHUB" | "OAUTH2" | "SSO" | "SSO_GLOBAL";
       id?: string;
       ssoDomain?: string;
+    };
+    AuthenticatorSelectionJson: {
+      requireResidentKey: boolean;
+      residentKey: string;
+      userVerification: string;
     };
     AutoTranslationConfigModel: {
       /**
@@ -2222,6 +2295,11 @@ export interface components {
         organizationInvitations?: components["schemas"]["OrganizationInvitationModel"][];
       };
     };
+    CollectionModelPasskeyModel: {
+      _embedded?: {
+        passkeys?: components["schemas"]["PasskeyModel"][];
+      };
+    };
     CollectionModelProjectInvitationModel: {
       _embedded?: {
         invitations?: components["schemas"]["ProjectInvitationModel"][];
@@ -2532,6 +2610,8 @@ export interface components {
       tags?: string[];
       /** @description Translations to update */
       translations?: { [key: string]: string };
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. If not provided, it won't be modified. An empty list clears it. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
       /** @description If true, it will fail with 400 (with code plural_forms_data_loss) if plural is disabled and there are plural forms, which would be lost by the action. You can get rid of this warning by setting this value to false. */
       warnOnDataLoss?: boolean;
     };
@@ -2625,6 +2705,21 @@ export interface components {
         | "branch.management"
         | "branch.protected-modify"
         | "organization-quotas.view"
+        | "organization-members.view"
+        | "organization-members.manage"
+        | "organization-usage.view"
+        | "organization-projects.create"
+        | "organization-settings.manage"
+        | "organization.delete"
+        | "organization-slack.manage"
+        | "organization-ai.manage"
+        | "organization-glossaries.manage"
+        | "organization-glossary-terms.manage"
+        | "organization-translation-memory.view"
+        | "organization-translation-memory.manage"
+        | "organization-translation-memory-entries.manage"
+        | "organization-billing.view"
+        | "organization-billing.manage"
       )[];
       /**
        * @description List of languages user can change state to. If null, changing state of all language values is permitted.
@@ -2682,6 +2777,7 @@ export interface components {
       appName: string;
       clientOrigin?: string;
       project?: components["schemas"]["OAuth2ProjectModel"];
+      redirectHost?: string;
       redirectsToLocalApp: boolean;
       /** Format: int64 */
       requestedProjectId?: number;
@@ -3074,6 +3170,8 @@ export interface components {
       states?: { [key: string]: "TRANSLATED" | "REVIEWED" };
       tags?: string[];
       translations?: { [key: string]: string };
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
     };
     CreateMultipleTasksRequest: {
       tasks: components["schemas"]["CreateTaskRequest"][];
@@ -3163,6 +3261,11 @@ export interface components {
       term: components["schemas"]["SimpleGlossaryTermModel"];
       translation?: components["schemas"]["GlossaryTermTranslationModel"];
     };
+    CredentialDescriptorJson: {
+      id: string;
+      transports: string[];
+      type: string;
+    };
     CreditBalanceModel: {
       /** Format: int64 */
       bucketSize: number;
@@ -3238,6 +3341,8 @@ export interface components {
       name: string;
       /** @description The namespace of the key. (When empty or null default namespace will be used) */
       namespace?: string;
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. If not provided, it won't be modified. An empty list clears it. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
     };
     EditProjectRequest: {
       /** Format: int64 */
@@ -3348,6 +3453,7 @@ export interface components {
         | "project_not_found"
         | "resource_not_found"
         | "scope_not_found"
+        | "organization_scope_not_assignable_to_project"
         | "key_exists"
         | "third_party_auth_error_message"
         | "third_party_auth_no_email"
@@ -3671,7 +3777,15 @@ export interface components {
         | "ai_review_disabled"
         | "prompt_type_cannot_be_changed"
         | "review_prompt_cannot_translate"
-        | "community_profile_private";
+        | "community_profile_private"
+        | "passkeys_not_available"
+        | "invalid_passkey"
+        | "passkey_challenge_expired"
+        | "passkey_already_registered"
+        | "no_passkeys_registered"
+        | "passkey_not_found"
+        | "too_many_passkeys"
+        | "otp_code_already_used";
       params?: { [key: string]: unknown }[];
     };
     ExistenceEntityDescription: {
@@ -3943,7 +4057,22 @@ export interface components {
         | "all.view"
         | "branch.management"
         | "branch.protected-modify"
-        | "organization-quotas.view";
+        | "organization-quotas.view"
+        | "organization-members.view"
+        | "organization-members.manage"
+        | "organization-usage.view"
+        | "organization-projects.create"
+        | "organization-settings.manage"
+        | "organization.delete"
+        | "organization-slack.manage"
+        | "organization-ai.manage"
+        | "organization-glossaries.manage"
+        | "organization-glossary-terms.manage"
+        | "organization-translation-memory.view"
+        | "organization-translation-memory.manage"
+        | "organization-translation-memory-entries.manage"
+        | "organization-billing.view"
+        | "organization-billing.manage";
     };
     IdentifyRequest: {
       anonymousUserId: string;
@@ -4059,8 +4188,17 @@ export interface components {
     };
     ImportKeysDto: {
       keys: components["schemas"]["ImportKeysItemDto"][];
+      /** @description Groups of keys that appear together, each group listing its keys in the order they appear (e.g. one group per screen). Stored as key context together with the keys, so the translations of the other keys in a group are available to machine translation. Keys in different groups are not related. */
+      relatedKeysInOrder?: components["schemas"]["RelatedKeyDto"][][];
     };
     ImportKeysItemDto: {
+      /**
+       * @description Arbitrary structured metadata (custom values) stored on the key
+       * @example {
+       *   "reactComponent": "SignUpButton"
+       * }
+       */
+      custom?: { [key: string]: { [key: string]: unknown } };
       /**
        * @description Description of key
        * @example This key is used on homepage. It's a label of sign up button.
@@ -4073,6 +4211,8 @@ export interface components {
       name: string;
       /** @description The namespace of the key. (When empty or null default namespace will be used) */
       namespace?: string;
+      /** @description Screenshots to attach to the key, referencing images uploaded with the /v2/image-upload endpoint. Unlike the other fields, screenshots are attached even when the key already exists. */
+      screenshots?: components["schemas"]["KeyScreenshotDto"][];
       /**
        * @description Tags of the key
        * @example [
@@ -4089,6 +4229,8 @@ export interface components {
        * }
        */
       translations: { [key: string]: string };
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
     };
     ImportKeysResolvableDto: {
       keys: components["schemas"]["ImportKeysResolvableItemDto"][];
@@ -4150,13 +4292,13 @@ export interface components {
     ImportSettingsModel: {
       /** @description If false, only updates keys, skipping the creation of new keys */
       createNewKeys: boolean;
-      /** @description If true, key descriptions will be overridden by the import */
+      /** @description If true, key descriptions will be overridden by the import. Metadata of existing keys is imported only when the user has the keys.edit permission */
       overrideKeyDescriptions: boolean;
     };
     ImportSettingsRequest: {
       /** @description If false, only updates keys, skipping the creation of new keys */
       createNewKeys: boolean;
-      /** @description If true, key descriptions will be overridden by the import */
+      /** @description If true, key descriptions will be overridden by the import. Metadata of existing keys is imported only when the user has the keys.edit permission */
       overrideKeyDescriptions: boolean;
     };
     ImportTranslationModel: {
@@ -4410,8 +4552,12 @@ export interface components {
        * @example homepage
        */
       namespace?: string;
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
     };
     KeyScreenshotDto: {
+      /** @description What the screenshot shows, e.g. the page, the component and its state. Not shown in the Tolgee UI: it is mainly for agents, so they can tell screenshots apart without opening the images. Stored on the screenshot, so every key using the image shares it. */
+      description?: string;
       positions?: components["schemas"]["KeyInScreenshotPositionDto"][];
       text?: string;
       /**
@@ -4468,6 +4614,19 @@ export interface components {
       /** @enum {string} */
       type: "TRANSLATE" | "REVIEW";
       userAssigned: boolean;
+    };
+    /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. If not provided, it won't be modified. An empty list clears it. */
+    KeyUsageContextItem: {
+      /**
+       * @description Name of the UI component (or other place in the app) using the key
+       * @example CheckoutSummary
+       */
+      component: string;
+      /**
+       * @description What this text is for in that component, in terms a translator who cannot read the code understands
+       * @example Label of the order total on the last checkout step. Space is tight.
+       */
+      description: string;
     };
     KeyWithBaseTranslationModel: {
       /**
@@ -4541,6 +4700,8 @@ export interface components {
       translations: {
         [key: string]: components["schemas"]["TranslationModel"];
       };
+      /** @description Where the key is used: the UI components showing it and what the text is for in each. It's used as a context for Tolgee AI translator. */
+      usageContext?: components["schemas"]["KeyUsageContextItem"][];
     };
     KeyWithTranslationsModel: {
       /**
@@ -5002,6 +5163,7 @@ export interface components {
         | "TASK_CANCELED"
         | "MFA_ENABLED"
         | "MFA_DISABLED"
+        | "PASSKEY_ADDED"
         | "PASSWORD_CHANGED";
     };
     NotificationSettingGroupModel: {
@@ -5490,6 +5652,93 @@ export interface components {
       page?: components["schemas"]["PageMetadata"];
       pagedModel?: components["schemas"]["PagedModelNotificationModel"];
     };
+    /** @description The PublicKeyCredential returned by navigator.credentials.get(), serialized with toJSON() */
+    PasskeyAssertionCredentialDto: {
+      /** @description Base64url encoded credential id */
+      id: string;
+      rawId?: string;
+      response: components["schemas"]["PasskeyAssertionResponseDto"];
+      type?: string;
+    };
+    /** @description Passkey assertion, accepted instead of otp or password when the user has a passkey */
+    PasskeyAssertionDto: {
+      /** @description The challengeId returned together with the authentication options */
+      challengeId: string;
+      credential: components["schemas"]["PasskeyAssertionCredentialDto"];
+    };
+    PasskeyAssertionResponseDto: {
+      /** @description Base64url encoded authenticator data */
+      authenticatorData: string;
+      /** @description Base64url encoded clientDataJSON */
+      clientDataJSON: string;
+      /** @description Base64url encoded signature */
+      signature: string;
+      /** @description Base64url encoded user handle */
+      userHandle?: string;
+    };
+    PasskeyAttestationResponseDto: {
+      /** @description Base64url encoded attestation object */
+      attestationObject: string;
+      /** @description Base64url encoded clientDataJSON */
+      clientDataJSON: string;
+      /** @description Result of AuthenticatorAttestationResponse.getTransports() */
+      transports?: string[];
+    };
+    PasskeyAuthenticationOptionsModel: {
+      /** @description Opaque id of the single-use challenge, send it back with the assertion */
+      challengeId: string;
+      options: components["schemas"]["PublicKeyCredentialRequestOptionsJson"];
+    };
+    PasskeyModel: {
+      /** Format: int64 */
+      createdAt?: number;
+      /** Format: int64 */
+      id: number;
+      /** Format: int64 */
+      lastUsedAt?: number;
+      name: string;
+    };
+    PasskeyPromptModel: {
+      /** @description Whether to offer adding a passkey after the user signed in with their password */
+      signIn: boolean;
+      /** @description Whether to offer adding a passkey after the user confirmed a sensitive operation without a passkey */
+      stepUp: boolean;
+    };
+    PasskeyPromptSkippedRequestDto: {
+      /**
+       * @description The occasion on which the user declined the offer to add a passkey
+       * @enum {string}
+       */
+      trigger: "SIGN_IN" | "STEP_UP";
+    };
+    /** @description The PublicKeyCredential returned by navigator.credentials.create(), serialized with toJSON() */
+    PasskeyRegistrationCredentialDto: {
+      /** @description Base64url encoded credential id */
+      id: string;
+      rawId?: string;
+      response: components["schemas"]["PasskeyAttestationResponseDto"];
+      type?: string;
+    };
+    PasskeyRegistrationOptionsModel: {
+      /** @description Opaque id of the single-use challenge, send it back with the created credential */
+      challengeId: string;
+      options: components["schemas"]["PublicKeyCredentialCreationOptionsJson"];
+    };
+    PasskeyRegistrationOptionsRequestDto: {
+      /** @description TOTP code, required with the password when TOTP is enabled. Recovery codes are not accepted. */
+      otp?: string;
+      /** @description Current password, always required */
+      password?: string;
+    };
+    PasskeyRegistrationRequestDto: {
+      /** @description The challengeId returned together with the registration options */
+      challengeId: string;
+      credential: components["schemas"]["PasskeyRegistrationCredentialDto"];
+      name?: string;
+    };
+    PasskeyRenameRequestDto: {
+      name: string;
+    };
     PatModel: {
       /** Format: int64 */
       createdAt: number;
@@ -5578,6 +5827,21 @@ export interface components {
         | "branch.management"
         | "branch.protected-modify"
         | "organization-quotas.view"
+        | "organization-members.view"
+        | "organization-members.manage"
+        | "organization-usage.view"
+        | "organization-projects.create"
+        | "organization-settings.manage"
+        | "organization.delete"
+        | "organization-slack.manage"
+        | "organization-ai.manage"
+        | "organization-glossaries.manage"
+        | "organization-glossary-terms.manage"
+        | "organization-translation-memory.view"
+        | "organization-translation-memory.manage"
+        | "organization-translation-memory-entries.manage"
+        | "organization-billing.view"
+        | "organization-billing.manage"
       )[];
       /**
        * @description List of languages user can change state to. If null, changing state of all language values is permitted.
@@ -5687,6 +5951,21 @@ export interface components {
         | "branch.management"
         | "branch.protected-modify"
         | "organization-quotas.view"
+        | "organization-members.view"
+        | "organization-members.manage"
+        | "organization-usage.view"
+        | "organization-projects.create"
+        | "organization-settings.manage"
+        | "organization.delete"
+        | "organization-slack.manage"
+        | "organization-ai.manage"
+        | "organization-glossaries.manage"
+        | "organization-glossary-terms.manage"
+        | "organization-translation-memory.view"
+        | "organization-translation-memory.manage"
+        | "organization-translation-memory-entries.manage"
+        | "organization-billing.view"
+        | "organization-billing.manage"
       )[];
       /**
        * @description List of languages user can change state to. If null, changing state of all language values is permitted.
@@ -5839,11 +6118,14 @@ export interface components {
       emailAwaitingVerification?: string;
       /** @enum {string} */
       globalServerRole: "USER" | "ADMIN" | "SUPPORTER";
+      hasPasskeys: boolean;
       /** Format: int64 */
       id: number;
       mfaEnabled: boolean;
       name?: string;
       needsSuperJwtToken: boolean;
+      passkeyPrompt: components["schemas"]["PasskeyPromptModel"];
+      passkeysReviewRequired: boolean;
       /** @enum {string} */
       profileVisibility: "PUBLIC" | "PRIVATE" | "DEFAULT";
       /** @enum {string} */
@@ -6243,6 +6525,7 @@ export interface components {
       basicPromptOptions?: (
         | "KEY_NAME"
         | "KEY_DESCRIPTION"
+        | "KEY_USAGE_CONTEXT"
         | "KEY_CONTEXT"
         | "PROJECT_DESCRIPTION"
         | "LANGUAGE_NOTES"
@@ -6262,6 +6545,7 @@ export interface components {
       basicPromptOptions?: (
         | "KEY_NAME"
         | "KEY_DESCRIPTION"
+        | "KEY_USAGE_CONTEXT"
         | "KEY_CONTEXT"
         | "PROJECT_DESCRIPTION"
         | "LANGUAGE_NOTES"
@@ -6304,6 +6588,7 @@ export interface components {
       basicPromptOptions?: (
         | "KEY_NAME"
         | "KEY_DESCRIPTION"
+        | "KEY_USAGE_CONTEXT"
         | "KEY_CONTEXT"
         | "PROJECT_DESCRIPTION"
         | "LANGUAGE_NOTES"
@@ -6332,6 +6617,11 @@ export interface components {
     PropertyModification: {
       new?: { [key: string]: unknown };
       old?: { [key: string]: unknown };
+    };
+    PubKeyCredParamJson: {
+      /** Format: int64 */
+      alg: number;
+      type: string;
     };
     PublicBillingConfigurationDTO: {
       enabled: boolean;
@@ -6419,6 +6709,7 @@ export interface components {
       maxUploadFileSize: number;
       nativeEnabled: boolean;
       needsEmailVerification: boolean;
+      passkeysEnabled: boolean;
       /**
        * @deprecated
        * @description Use nativeEnabled instead
@@ -6445,6 +6736,27 @@ export interface components {
       inviteeEmail?: string;
       organizationName?: string;
       projectName?: string;
+    };
+    /** @description PublicKeyCredentialCreationOptionsJSON, pass to PublicKeyCredential.parseCreationOptionsFromJSON() */
+    PublicKeyCredentialCreationOptionsJson: {
+      attestation: string;
+      authenticatorSelection: components["schemas"]["AuthenticatorSelectionJson"];
+      challenge: string;
+      excludeCredentials: components["schemas"]["CredentialDescriptorJson"][];
+      pubKeyCredParams: components["schemas"]["PubKeyCredParamJson"][];
+      rp: components["schemas"]["RelyingPartyJson"];
+      /** Format: int64 */
+      timeout: number;
+      user: components["schemas"]["UserEntityJson"];
+    };
+    /** @description PublicKeyCredentialRequestOptionsJSON, pass to PublicKeyCredential.parseRequestOptionsFromJSON() */
+    PublicKeyCredentialRequestOptionsJson: {
+      allowCredentials: components["schemas"]["CredentialDescriptorJson"][];
+      challenge: string;
+      rpId: string;
+      /** Format: int64 */
+      timeout: number;
+      userVerification: string;
     };
     PublicLlmConfigurationDTO: {
       enabled: boolean;
@@ -6809,6 +7121,10 @@ export interface components {
       keyName: string;
       namespace?: string;
     };
+    RelyingPartyJson: {
+      id: string;
+      name: string;
+    };
     RenameBranchModel: {
       /**
        * @description New branch name
@@ -6903,6 +7219,8 @@ export interface components {
     ScreenshotModel: {
       /** Format: int64 */
       createdAt?: number;
+      /** @description What the screenshot shows. Set when the screenshot is attached. Not shown in the Tolgee UI: it is mainly for agents managing screenshots. */
+      description?: string;
       fileUrl: string;
       /**
        * @description File name, which may be downloaded from the screenshot path.
@@ -7266,7 +7584,7 @@ export interface components {
        * Example: In xliff files, there are `source-language` and `target-language` attributes defined on `file` element. Using this field you can map source and target values to languages stored in the Tolgee Platform.
        */
       languageMappings?: components["schemas"]["LanguageMapping"][];
-      /** @description If true, key descriptions will be overridden by the import */
+      /** @description If true, key descriptions will be overridden by the import. Metadata of existing keys is imported only when the user has the keys.edit permission */
       overrideKeyDescriptions: boolean;
       /**
        * @description Some translations are forbidden or protected:
@@ -7432,6 +7750,7 @@ export interface components {
         | "project_not_found"
         | "resource_not_found"
         | "scope_not_found"
+        | "organization_scope_not_assignable_to_project"
         | "key_exists"
         | "third_party_auth_error_message"
         | "third_party_auth_no_email"
@@ -7755,7 +8074,15 @@ export interface components {
         | "ai_review_disabled"
         | "prompt_type_cannot_be_changed"
         | "review_prompt_cannot_translate"
-        | "community_profile_private";
+        | "community_profile_private"
+        | "passkeys_not_available"
+        | "invalid_passkey"
+        | "passkey_challenge_expired"
+        | "passkey_already_registered"
+        | "no_passkeys_registered"
+        | "passkey_not_found"
+        | "too_many_passkeys"
+        | "otp_code_already_used";
       params?: { [key: string]: unknown }[];
       success: boolean;
     };
@@ -7853,6 +8180,7 @@ export interface components {
     SuperTokenRequest: {
       /** @description Has to be provided when TOTP enabled */
       otp?: string;
+      passkey?: components["schemas"]["PasskeyAssertionDto"];
       /** @description Has to be provided when TOTP not enabled */
       password?: string;
     };
@@ -8532,6 +8860,10 @@ export interface components {
       dueDate?: number;
       name?: string;
     };
+    UploadedImageMcpModel: {
+      /** Format: int64 */
+      uploadedImageId: number;
+    };
     UploadedImageModel: {
       /** Format: int64 */
       createdAt: number;
@@ -8607,6 +8939,11 @@ export interface components {
       organizationRole?: "MEMBER" | "OWNER" | "MAINTAINER";
       projectsWithDirectPermission: components["schemas"]["SimpleProjectModel"][];
       username: string;
+    };
+    UserEntityJson: {
+      displayName: string;
+      id: string;
+      name: string;
     };
     UserMfaRecoveryRequestDto: {
       password: string;
@@ -8971,6 +9308,97 @@ export interface operations {
             | components["schemas"]["ErrorResponseTyped"]
             | components["schemas"]["ErrorResponseBody"];
         };
+      };
+    };
+  };
+  /** Returns WebAuthn options for navigator.credentials.get() without allowed credentials, so the browser offers the user's discoverable passkeys. Send the assertion to /api/public/passkey/login. */
+  getPasskeyLoginOptions: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyAuthenticationOptionsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Verifies the passkey assertion and returns a super JWT */
+  loginWithPasskey: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["JwtAuthenticationResponse"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyAssertionDto"];
       };
     };
   };
@@ -30494,6 +30922,62 @@ export interface operations {
       };
     };
   };
+  /** Unauthenticated. Authorization is the short-lived signed `token` issued by the `get_image_upload_url` MCP tool. Returns the `uploadedImageId` to use with create_keys / add_key_screenshots. */
+  uploadWithToken: {
+    parameters: {
+      query: {
+        token: string;
+      };
+    };
+    responses: {
+      /** Created */
+      201: {
+        content: {
+          "*/*": components["schemas"]["UploadedImageMcpModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": {
+          /** Format: binary */
+          image: string;
+        };
+      };
+    };
+  };
   /** Returns initial data required by the UI to load */
   get_19: {
     responses: {
@@ -30734,6 +31218,21 @@ export interface operations {
               | "branch.management"
               | "branch.protected-modify"
               | "organization-quotas.view"
+              | "organization-members.view"
+              | "organization-members.manage"
+              | "organization-usage.view"
+              | "organization-projects.create"
+              | "organization-settings.manage"
+              | "organization.delete"
+              | "organization-slack.manage"
+              | "organization-ai.manage"
+              | "organization-glossaries.manage"
+              | "organization-glossary-terms.manage"
+              | "organization-translation-memory.view"
+              | "organization-translation-memory.manage"
+              | "organization-translation-memory-entries.manage"
+              | "organization-billing.view"
+              | "organization-billing.manage"
             )[];
           };
         };
@@ -32256,6 +32755,366 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["UserTotpDisableRequestDto"];
+      };
+    };
+  };
+  /** Returns passkeys of the current user */
+  listPasskeys: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CollectionModelPasskeyModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Stores a passkey created by the browser for a challenge from /v2/user/passkeys/registration-options. The passkey can then be used to sign in. */
+  registerPasskey: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyRegistrationRequestDto"];
+      };
+    };
+  };
+  /** Returns WebAuthn options for confirming a sensitive operation with a passkey. Send the assertion as `passkey` to /v2/user/generate-super-token. */
+  getPasskeyAuthenticationOptions: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyAuthenticationOptionsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  /** Records that the user declined the offer to add a passkey. The offer is made again on the same occasion 3 days after the first skip, 14 days after the second one and 90 days after each later one. A call made while the offer is still skipped changes nothing. */
+  skipPasskeyPrompt: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyPromptSkippedRequestDto"];
+      };
+    };
+  };
+  /** Returns WebAuthn options for navigator.credentials.create() and a single-use challenge id. The caller proves their identity with the current password, and with a TOTP code when TOTP is enabled. An existing passkey is not accepted as a proof. */
+  getPasskeyRegistrationOptions: {
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyRegistrationOptionsModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyRegistrationOptionsRequestDto"];
+      };
+    };
+  };
+  /** Confirms that the user has reviewed their passkeys after their password was changed or reset. */
+  confirmPasskeysReview: {
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+  };
+  renamePasskey: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PasskeyModel"];
+        };
+      };
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PasskeyRenameRequestDto"];
+      };
+    };
+  };
+  deletePasskey: {
+    parameters: {
+      path: {
+        id: number;
+      };
+    };
+    responses: {
+      /** OK */
+      200: unknown;
+      /** Bad Request */
+      400: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Unauthorized */
+      401: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Forbidden */
+      403: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
+      };
+      /** Not Found */
+      404: {
+        content: {
+          "application/json":
+            | components["schemas"]["ErrorResponseTyped"]
+            | components["schemas"]["ErrorResponseBody"];
+        };
       };
     };
   };

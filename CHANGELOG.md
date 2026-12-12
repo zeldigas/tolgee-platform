@@ -1,3 +1,114 @@
+# [3.259.0](https://github.com/tolgee/tolgee-platform/compare/v3.258.0...v3.259.0) (2026-12-12)
+
+
+### Features
+
+* MCP tools declare an output schema and return structured content ([#4186](https://github.com/tolgee/tolgee-platform/issues/4186)) ([03d3b80](https://github.com/tolgee/tolgee-platform/commit/03d3b8082b55283e849a8160ecc5196ba4605f49)), closes [#4159](https://github.com/tolgee/tolgee-platform/issues/4159) [#4159](https://github.com/tolgee/tolgee-platform/issues/4159)
+* show where OAuth access goes on the consent screen and treat common AI agents as verified ([#4181](https://github.com/tolgee/tolgee-platform/issues/4181)) ([a9f5f7d](https://github.com/tolgee/tolgee-platform/commit/a9f5f7d4682b411a8a17f9a2280900c67e0ddf6c))
+
+# [3.258.0](https://github.com/tolgee/tolgee-platform/compare/v3.257.1...v3.258.0) (2026-12-11)
+
+
+### Features
+
+* MCP keys with context, tag tools and a linguist endpoint ([#4159](https://github.com/tolgee/tolgee-platform/issues/4159)) ([dd8d711](https://github.com/tolgee/tolgee-platform/commit/dd8d71119765842974fc7ed34589bb3593f160e7)), closes [#4154](https://github.com/tolgee/tolgee-platform/issues/4154) [#3574](https://github.com/tolgee/tolgee-platform/issues/3574) [#4180](https://github.com/tolgee/tolgee-platform/issues/4180)
+
+## [3.257.1](https://github.com/tolgee/tolgee-platform/compare/v3.257.0...v3.257.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* add key descriptions and glossary checks to the key upload guide ([#4133](https://github.com/tolgee/tolgee-platform/issues/4133)) ([9b18eb3](https://github.com/tolgee/tolgee-platform/commit/9b18eb36059764bc6fcb21630b18e2f879c90d45))
+
+# [3.257.0](https://github.com/tolgee/tolgee-platform/compare/v3.256.5...v3.257.0) (2026-12-11)
+
+
+### Bug Fixes
+
+* require protected-branch permission in batch jobs, imports, trash and auto-translation ([#4158](https://github.com/tolgee/tolgee-platform/issues/4158)) ([d0e53f9](https://github.com/tolgee/tolgee-platform/commit/d0e53f934d87085b554d4690a12aa6b8548b1c1d))
+
+
+### Features
+
+* keep the passkey prompt open on outside click and bring it back sooner after a skip ([#4182](https://github.com/tolgee/tolgee-platform/issues/4182)) ([9583f5c](https://github.com/tolgee/tolgee-platform/commit/9583f5cd693ff1a5522ccf599cb832b65fe7f6ee))
+
+## [3.256.5](https://github.com/tolgee/tolgee-platform/compare/v3.256.4...v3.256.5) (2026-12-10)
+
+
+### Bug Fixes
+
+* keep client-supplied event data from overriding PostHog attribution ([#3924](https://github.com/tolgee/tolgee-platform/issues/3924)) ([d86e1f3](https://github.com/tolgee/tolgee-platform/commit/d86e1f3cc22d2d6ad59be0b4353e71746c837c7d))
+
+## [3.256.4](https://github.com/tolgee/tolgee-platform/compare/v3.256.3...v3.256.4) (2026-12-10)
+
+
+### Bug Fixes
+
+* tag creation race on concurrent key creation ([#3942](https://github.com/tolgee/tolgee-platform/issues/3942)) ([32cfea0](https://github.com/tolgee/tolgee-platform/commit/32cfea0c5dae2a6ca81802b984d5c882d7f9321b)), closes [#3983](https://github.com/tolgee/tolgee-platform/issues/3983) [#3983](https://github.com/tolgee/tolgee-platform/issues/3983) [#3943](https://github.com/tolgee/tolgee-platform/issues/3943)
+
+## [3.256.3](https://github.com/tolgee/tolgee-platform/compare/v3.256.2...v3.256.3) (2026-12-10)
+
+
+### Bug Fixes
+
+* ignoring QA issues in plural variants ([#3951](https://github.com/tolgee/tolgee-platform/issues/3951)) ([1bf76c7](https://github.com/tolgee/tolgee-platform/commit/1bf76c734b96310f2eb37cc4c0947e6bd6aa4ace))
+
+## [3.256.2](https://github.com/tolgee/tolgee-platform/compare/v3.256.1...v3.256.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* import metadata of existing keys only with keys.edit permission ([#4157](https://github.com/tolgee/tolgee-platform/issues/4157)) ([2bcc6ec](https://github.com/tolgee/tolgee-platform/commit/2bcc6eccc0737fb2f38e07cbc6ac0cd51f950c8f))
+
+## [3.256.1](https://github.com/tolgee/tolgee-platform/compare/v3.256.0...v3.256.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* update outdated social links in the login footer ([#4152](https://github.com/tolgee/tolgee-platform/issues/4152)) ([7b862d7](https://github.com/tolgee/tolgee-platform/commit/7b862d7b6bdc2f87977a54d0669fc3c5722218cf))
+
+# [3.256.0](https://github.com/tolgee/tolgee-platform/compare/v3.255.0...v3.256.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* load the debugged user's organization when switching into or out of a customer account ([#3952](https://github.com/tolgee/tolgee-platform/issues/3952)) ([63e096f](https://github.com/tolgee/tolgee-platform/commit/63e096f6e33992a7f91a0afc7d02eae06ef01545)), closes [#3909](https://github.com/tolgee/tolgee-platform/issues/3909)
+* require keys.create and language permissions when creating keys via translations endpoint, and state permission when setting outdated flag ([#4155](https://github.com/tolgee/tolgee-platform/issues/4155)) ([8468d4f](https://github.com/tolgee/tolgee-platform/commit/8468d4f61d7fb8836c7c52a010de1a286632dc8c))
+* treat empty key description as no description ([#4143](https://github.com/tolgee/tolgee-platform/issues/4143)) ([397d184](https://github.com/tolgee/tolgee-platform/commit/397d18495ca5e0e0cf92ed0a014218697491c02c)), closes [#4120](https://github.com/tolgee/tolgee-platform/issues/4120)
+
+
+### Features
+
+* open a project section from a universal link ([#4153](https://github.com/tolgee/tolgee-platform/issues/4153)) ([ce782d9](https://github.com/tolgee/tolgee-platform/commit/ce782d90e2fcc9d2965320f49d62c1ace8b5272e))
+
+# [3.255.0](https://github.com/tolgee/tolgee-platform/compare/v3.254.2...v3.255.0) (2026-12-09)
+
+
+### Features
+
+* sign in with a passkey ([#4113](https://github.com/tolgee/tolgee-platform/issues/4113)) ([7ce0a05](https://github.com/tolgee/tolgee-platform/commit/7ce0a05d12f4c3f62e7ed42b4dd86fdfcdfd96da))
+
+## [3.254.2](https://github.com/tolgee/tolgee-platform/compare/v3.254.1...v3.254.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* open projects from the project list in a new tab on middle click ([#4138](https://github.com/tolgee/tolgee-platform/issues/4138)) ([7f8a879](https://github.com/tolgee/tolgee-platform/commit/7f8a8799ec9a356c393f1242f50ecacc25cd0c75))
+
+## [3.254.1](https://github.com/tolgee/tolgee-platform/compare/v3.254.0...v3.254.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* bump vite, cross-spawn and websocket-driver in webapp ([#4137](https://github.com/tolgee/tolgee-platform/issues/4137)) ([3485128](https://github.com/tolgee/tolgee-platform/commit/34851286b0cf15223d3c1d13219083d57939550c))
+
+# [3.254.0](https://github.com/tolgee/tolgee-platform/compare/v3.253.1...v3.254.0) (2026-12-07)
+
+
+### Features
+
+* make the rerun QA checks batch operation available to all users ([#4135](https://github.com/tolgee/tolgee-platform/issues/4135)) ([6a5d552](https://github.com/tolgee/tolgee-platform/commit/6a5d55272fd5f6eab7d94177b62ddf83430b226c)), closes [#3703](https://github.com/tolgee/tolgee-platform/issues/3703)
+
 ## [3.253.1](https://github.com/tolgee/tolgee-platform/compare/v3.253.0...v3.253.1) (2026-12-04)
 
 

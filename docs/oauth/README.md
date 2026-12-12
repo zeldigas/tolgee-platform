@@ -21,9 +21,10 @@ access token**. The token is an opaque string the existing API already understan
 **Two halves:**
 - **Authorization server** (new) — mints tokens: the `/oauth2/authorize` and `/oauth2/token`
   endpoints.
-- **Resource servers** — there are now two, the REST API and the MCP endpoint (`/mcp/developer`),
-  and each token is bound to exactly one of them (RFC 8707 audience binding): a token minted for MCP
-  is rejected by the REST API and vice versa.
+- **Resource servers** — the REST API and the two MCP endpoints (`/mcp/developer` for key and project
+  work, `/mcp/linguist` for translating and reviewing), and each token is bound to exactly one of them
+  (RFC 8707 audience binding): a token minted for one MCP endpoint is rejected by the other and by the
+  REST API, and vice versa.
 
 ## 2. How To (the flow)
 
@@ -115,9 +116,9 @@ we deliberately did not take it:
   the same way. OAuth tokens are not a special case.
 
 What is given up is offline validation by a *third-party* resource server, which none of Tolgee's own
-resource servers (the REST API and the MCP endpoint) needs. Each token is bound to exactly one of them
+resource servers (the REST API and the two MCP endpoints) needs. Each token is bound to exactly one of them
 by an `audience` on the grant (RFC 8707): `OAuth2AccessTokenResolver` checks it against the resource the
-request arrived at, so a token minted for one surface is `invalid_token` on the other. Grants predating this were
+request arrived at, so a token minted for one surface is `invalid_token` on the others. Grants predating this were
 backfilled to `api` when the column was added, so every one of them keeps working against the REST API; the
 column has no default after that, so an insert path that forgets the audience fails at the database instead of
 silently minting a REST token. A grant that was being
@@ -239,6 +240,24 @@ document describing it. `OAuth2ClientRegistry.find` falls through to this path f
 (a pre-registered id always wins first), fetches the document, validates it, and caches the resolved client
 per pod. Such a client is **unverified**: the consent screen shows its self-asserted name, the `client_id`
 origin, and a warning, so the user can tell it from a client Tolgee vouches for.
+
+The one exception is a client whose exact `client_id` URL is one of the built-in common AI agents
+(`OAuth2Constants.DEFAULT_VERIFIED_CLIENT_IDS`: Claude Code, Claude, VS Code, Codex, Zed and Kilo) or is listed in
+`tolgee.oauth2.verified-client-ids`, which adds to the built-in agents and cannot remove them. `CimdMetadataFetcher`
+marks it verified, so the consent screen treats it like a pre-registered client: no warning. The match is on
+the whole URL, never the host, because a host can serve documents of other apps. Everything else stays the
+same: the document is fetched from that URL and validated like any other, and a client this server has not
+read yet (`findForExistingGrant`'s bare form) is never verified.
+
+Verified says which app this is, not who started the request: a local program can present a verified loopback
+client's id, and anyone can send a link to a real app's sign-in. So every consent screen, verified or not, asks
+the user to continue only if they started the sign-in themselves, and names where the code goes: "an
+application running on this computer" for a loopback redirect, the redirect host for a metadata-document client
+going to a site. That host is read from the request's own redirect URI, so it is still shown when the document
+can no longer be read. It all sits in a single block: the warning itself for an unverified client, an info
+notice otherwise. A verified client is named in the title ("Claude Code wants access"); an unverified client's
+self-chosen name never is, and stays below the warning. The clients Tolgee ships get no redirect host, since
+the operator configured their redirects: the extension's is an opaque browser-assigned host.
 
 The outbound fetch is the most security-sensitive surface in the feature — it reaches a URL an untrusted
 client chose — so it is https-only, follows no redirects, is size- and deadline-capped, and is **DNS-pinned**:
@@ -510,7 +529,9 @@ tiny single objects, so the cost to an honest caller is one retry with a credent
 
 ### Which tools an MCP client sees
 
-`McpConfig` builds two MCP servers on the same endpoint and picks one per request:
+`McpEndpoint` decides which tools each endpoint offers: `/mcp/developer` gets every tool, `/mcp/linguist` only
+the read, translate, review and comment tools, none that change keys. For each endpoint
+`McpConfig` builds two MCP servers and picks one per request:
 
 - An OAuth token, or no credential at all, gets the server with only the tools an OAuth token can run.
 - A personal access token or a project API key gets the full server.
@@ -760,8 +781,8 @@ These are known gaps, deferred to the client rounds that first exercise them:
   `AuthenticationInterceptor` answers it for servlet dispatch and `McpRequestContext` answers it again for the MCP
   RouterFunction, which no interceptor sees. Both start from the same condition (`tokenType == ANY`); MCP alone
   lets a tool opt in on top of it (`ToolEndpointSpec.allowsOAuthToken`, used by `list_projects`), and a second
-  shared condition would still have to be added in both places. The same is true of the org-role refusal, which `OrganizationAuthorizationInterceptor`
-  and `McpRequestContext.checkOrgRole` each state.
+  shared condition would still have to be added in both places. The same is true of the org-scope refusal, which `OrganizationAuthorizationInterceptor`
+  and `McpRequestContext.checkOrgScopes` each state.
 
 - **Project API keys lose the author self-access bypass** (released behaviour, changed by
   `fix: stop a project API key inheriting the account's elevations`). Several endpoints let you act on something because you
@@ -831,6 +852,40 @@ These are known gaps, deferred to the client rounds that first exercise them:
   the same here is the obvious follow-up if it ever shows up in profiling, and it must come with the same
   evict-on-revoke discipline or it reintroduces exactly the revocation lag the opaque token removed.
 
+## Connecting an MCP client to a local dev checkout
+
+In dev the webapp (vite) and the backend run on different ports. The backend names one origin as the OAuth issuer
+and as the MCP resource: `tolgee.back-end-url`, or `tolgee.front-end-url` when `back-end-url` is unset (see
+[issuer](#issuer)). In dev this origin must be the **webapp** origin, so an MCP client has to connect through the
+webapp port, not the backend port. The vite dev server forwards `/mcp`, `/.well-known` and the `/oauth2` endpoints
+to the backend (`VITE_DEV_PROXY_TARGET`, or `VITE_APP_API_URL` when that is unset).
+
+Set the webapp origin in `application-dev.yaml`, and turn authentication on:
+
+```yaml
+tolgee:
+  front-end-url: http://localhost:3000
+  authentication:
+    enabled: true
+```
+
+`application.yaml` turns authentication off by default. Then every request runs as the initial user, an MCP call
+gets no `401` challenge, and the client never starts the login.
+
+Leave `tolgee.back-end-url` unset, or set it to the same webapp origin. If it names the backend port, the issuer
+moves there and the client fails as described below.
+
+```bash
+# 3000 is the default webapp port; if vite runs on another one (VITE_PORT in webapp/.env.development.local), use it
+claude mcp add --transport http tolgee-local http://localhost:3000/mcp/developer
+```
+
+Then authenticate from the client (`/mcp` in Claude Code); the browser opens the local login and the consent screen.
+
+- Connecting to the backend port directly fails with *"Protected resource ... does not match expected ..."*, because
+  the resource the backend advertises is on the webapp origin.
+- A personal access token skips OAuth: add `--header "X-API-Key: tgpat_..."` and either port works.
+
 ## Testing the browser extension locally (development)
 
 The browser OAuth flow assumes the Tolgee instance serves its SPA **and** its API/authorization-server
@@ -838,15 +893,17 @@ on **one origin** (`/oauth2/authorize` redirects to the SPA-served `/oauth2/cons
 SPA then calls `/v2/oauth2/*` on its own origin). Production is
 single-origin (the backend serves the built frontend), so nothing below is needed there — this is only
 to reproduce the flow against a local dev checkout, where the webapp (vite, `:3000` by default) and the backend
-(`:8080` by default) are split. Substitute your own ports below if you run on others — a feature worktree created by
-`scripts/create-worktree.sh` offsets both.
+(`:8080` by default) are split. Substitute your own ports below if you run on others.
 
 ### 1. Single-origin dev server (vite proxy)
 
 `webapp/vite.config.ts` proxies the backend-owned paths (`/v2`, `/api`, `/oauth2/authorize`,
-`/oauth2/token`, `/oauth2/revoke`, `/.well-known`) to the backend, leaving `/oauth2/consent` as an SPA route.
+`/oauth2/token`, `/oauth2/revoke`, `/.well-known`, `/mcp`) to the backend, leaving `/oauth2/consent` as an SPA route.
 
-Point the app at the same origin and set the proxy target in `webapp/.env.development.local`:
+The proxy is on whenever `VITE_DEV_PROXY_TARGET` or `VITE_APP_API_URL` is non-empty, and it targets
+`VITE_DEV_PROXY_TARGET` first. With `VITE_APP_API_URL` emptied below, the proxy works only if
+`VITE_DEV_PROXY_TARGET` is set. The extension also needs the app itself to call the API on the webapp origin, so point the app at the same origin and set the proxy
+target in `webapp/.env.development.local`:
 
 ```bash
 VITE_APP_API_URL=                         # empty → app calls the API on its own origin (the vite port)
