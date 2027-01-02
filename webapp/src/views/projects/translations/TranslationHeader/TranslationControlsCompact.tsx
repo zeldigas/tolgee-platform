@@ -21,7 +21,7 @@ import {
 } from '@mui/material';
 import { useTranslate } from '@tolgee/react';
 
-import { useProjectPermissions } from 'tg.hooks/useProjectPermissions';
+import { useSatisfiesPermissionWithBranching } from 'tg.hooks/useSatisfiesPermissionWithBranching';
 import { LanguagesSelect } from 'tg.component/common/form/LanguagesSelect/LanguagesSelect';
 import { QuickStartHighlight } from 'tg.component/layout/QuickStartGuide/QuickStartHighlight';
 import { TranslationFiltersPopup } from 'tg.views/projects/translations/TranslationFilters/TranslationFiltersPopup';
@@ -112,7 +112,9 @@ export const TranslationControlsCompact: React.FC<
   const isSuperSmall = useMediaQuery(
     `@media(max-width: ${rightPanelWidth + 600}px)`
   );
-  const projectPermissions = useProjectPermissions();
+  const satisfiesPermissionWithBranching =
+    useSatisfiesPermissionWithBranching();
+  const canCreateKeys = satisfiesPermissionWithBranching('keys.create');
   const history = useHistory();
   const [searchOpen, setSearchOpen] = useState(false);
   const search = useTranslationsSelector((v) => v.search);
@@ -254,9 +256,7 @@ export const TranslationControlsCompact: React.FC<
                           }
                         );
                         history.push(
-                          selectedBranch?.name
-                            ? applyBranchToUrl(trashUrl, selectedBranch.name)
-                            : trashUrl
+                          applyBranchToUrl(trashUrl, selectedBranch?.name)
                         );
                       }}
                       data-cy="translations-trash-button"
@@ -312,7 +312,7 @@ export const TranslationControlsCompact: React.FC<
                 </StyledToggleButton>
               </ButtonGroup>
 
-              {projectPermissions.satisfiesPermission('keys.edit') && (
+              {canCreateKeys && (
                 <QuickStartHighlight itemKey="add_key">
                   <StyledIconButton
                     color="primary"

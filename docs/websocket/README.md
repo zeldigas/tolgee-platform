@@ -10,20 +10,38 @@ A credential is read from the STOMP **CONNECT** frame only — `Authorization: B
 for a PAT or a project API key, or the legacy `jwtToken` header. A credential presented on the HTTP handshake is
 deliberately ignored and yields an unauthenticated socket.
 
+The client address is the one thing taken from the handshake (`ClientIpHandshakeInterceptor`). When
+`tolgee.authentication.admin-access.allowed-ips` is set and the address is not allowed, the resolver suspends the
+server role of an admin or supporter at CONNECT and refuses an impersonation token. Like the credential, the address
+is checked once, so a later change of the configuration does not affect an open socket.
+
 ## What a connection may subscribe to
 
 Subscribing to a project topic requires `keys.view` on that project, and a scoped credential must also cover it.
 Two things about that differ from an HTTP call and are worth knowing:
 
-- Every project topic requires exactly `keys.view`, whatever the topic then carries — that is every event type in
-  `WebsocketEventType` under `/projects/{id}/`. A grant consented to as `keys.view` alone therefore receives
-  `translation-data-modified` and `qa-issues-updated` payloads whose HTTP readers require `translations.view`, and
-  `batch-job-progress`. This is the project API key's rule, applied unchanged.
+- Every project topic requires exactly `keys.view`, whatever the topic then carries. What `keys.view` alone delivers
+  is limited as described in [Data of limited languages](#data-of-limited-languages).
 - The credential is resolved **once, at CONNECT**, and never re-checked; see the parity notes in the OAuth doc.
 
 A **user topic is refused to any scoped credential** — a project API key and an OAuth grant alike. `/users/{id}/…`
 carries the account's own notifications, which no scope describes; a credential the user handed to an app does not
 speak for the user there. An unscoped credential reaches only its own user's topic.
+
+## Data of limited languages
+
+Events of the types with `carriesLanguageData` in `WebsocketEventType` hold data of many languages. Every event is
+published once and `WebsocketLanguageFilter` removes, just before delivery, the items of languages the recipient may not
+view. The format does not change: a limited recipient gets the same event with fewer items, or no event when nothing
+is left. Keys, and the "too large, refetch" events with `dataCollapsed`, are delivered to everyone.
+
+- The viewable languages are resolved at SUBSCRIBE and, like the rest of the decision, stay as they were until the next
+  one. Without `translations.view`, on the account or on the scoped credential, there are
+  none. A server admin or supporter with an unscoped credential views every language, as over HTTP.
+- Every `WebsocketEventType` has to state `carriesLanguageData`. With `false`, its events reach every subscriber whole.
+- The language is read from the item: `languageTag`, or `relations.language` of a translation. **An item without it
+  never reaches a limited recipient**, so a new event type with language data has to provide it.
+- A filtered version is built once per event and set of languages, not per recipient.
 
 ## Why the session attribute is the authority
 
@@ -37,7 +55,9 @@ principal is never consulted for authorization, and it cannot be relied on to be
 
 This covers the STOMP endpoint at `/websocket` only. The EE QA-preview endpoint `/ws/qa-preview`
 (`QaCheckPreviewWebSocketHandler`) authenticates separately, from a token in its own init message, and accepts a
-JWT alone — an OAuth token, a project API key and a PAT all fail there.
+JWT alone — an OAuth token, a project API key and a PAT all fail there. It applies the same admin access restriction. It
+refuses a language the user may not view, and leaves out the comparison with the base text when the user may not view
+the base language.
 
 ## Refusals: silent deny vs closing the socket
 
@@ -68,8 +88,9 @@ connection. **That header string is a contract across three files** — it is th
 compared in `WebsocketClient.ts`, and asserted in `WebsocketTestHelper` — so rewording the exception message turns
 the webapp's deactivate path back into an endless redial, with nothing failing to compile.
 
-The frame says nothing about *why*: an expired token, a revoked grant and a malformed string are
-indistinguishable. That header is also the only thing separating it from an `ERROR` raised by a server-side
+The frame says nothing about *why*: an expired token, a revoked grant, a malformed string and an impersonation
+token from a disallowed address are indistinguishable.
+That header is also the only thing separating it from an `ERROR` raised by a server-side
 failure, which must stay reconnectable, so the two cannot share a reaction. The webapp deactivates the client on
 the `Unauthenticated` one and redials on anything else. A deactivated client stays dead until `jwtToken` or
 `allowPrivate` changes and `useWsClientService` builds a new one, so an expired credential costs that tab its live

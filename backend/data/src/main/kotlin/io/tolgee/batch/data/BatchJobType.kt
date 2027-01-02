@@ -4,7 +4,6 @@ import io.tolgee.activity.data.ActivityType
 import io.tolgee.batch.ChunkProcessor
 import io.tolgee.batch.processors.AiPlaygroundChunkProcessor
 import io.tolgee.batch.processors.AiReviewChunkProcessor
-import io.tolgee.batch.processors.AiReviewDemotionChunkProcessor
 import io.tolgee.batch.processors.AssignTranslationLabelChunkProcessor
 import io.tolgee.batch.processors.AutoTranslateChunkProcessor
 import io.tolgee.batch.processors.AutoUpgradeNoticeProcessor
@@ -16,6 +15,8 @@ import io.tolgee.batch.processors.DeleteKeysChunkProcessor
 import io.tolgee.batch.processors.HardDeleteKeysChunkProcessor
 import io.tolgee.batch.processors.MachineTranslationChunkProcessor
 import io.tolgee.batch.processors.NoOpChunkProcessor
+import io.tolgee.batch.processors.NotificationEmailChunkProcessor
+import io.tolgee.batch.processors.NotificationWorkChunkProcessor
 import io.tolgee.batch.processors.PreTranslationByTmChunkProcessor
 import io.tolgee.batch.processors.QaCheckChunkProcessor
 import io.tolgee.batch.processors.RestoreKeysChunkProcessor
@@ -48,6 +49,8 @@ enum class BatchJobType(
    * Recorded on the activity revisions of the job. The author stays the user who started it.
    */
   val systemActor: SystemActor? = null,
+  /** A failed hidden job of this type is not shown in the project's job list. */
+  val hideFailures: Boolean = false,
 ) {
   AI_REVIEW(
     activityType = ActivityType.AI_REVIEW,
@@ -56,10 +59,12 @@ enum class BatchJobType(
     defaultExclusive = false,
     systemActor = SystemActor.AI_REVIEWER,
   ),
+
+  // Retired: nothing starts it any more. Stored jobs and activity records still use the name.
   AI_REVIEW_DEMOTION(
     activityType = ActivityType.AI_REVIEW_DEMOTION,
     maxRetries = 3,
-    processor = AiReviewDemotionChunkProcessor::class,
+    processor = NoOpChunkProcessor::class,
     defaultExclusive = false,
     systemActor = SystemActor.AI_REVIEWER,
   ),
@@ -86,6 +91,7 @@ enum class BatchJobType(
     maxRetries = 3,
     processor = AutoTranslateChunkProcessor::class,
     defaultExclusive = false,
+    systemActor = SystemActor.AI_TRANSLATOR,
   ),
   DELETE_KEYS(
     activityType = ActivityType.KEY_SOFT_DELETE,
@@ -167,6 +173,18 @@ enum class BatchJobType(
     maxRetries = 3,
     processor = QaCheckChunkProcessor::class,
     defaultExclusive = false,
+  ),
+  NOTIFICATION_WORK(
+    maxRetries = 0,
+    processor = NotificationWorkChunkProcessor::class,
+    defaultExclusive = false,
+    hideFailures = true,
+  ),
+  NOTIFICATION_EMAIL(
+    maxRetries = 3,
+    processor = NotificationEmailChunkProcessor::class,
+    defaultExclusive = false,
+    hideFailures = true,
   ),
   NO_OP(
     activityType = null,

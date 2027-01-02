@@ -11,6 +11,8 @@ import io.tolgee.model.UploadedImage
 import io.tolgee.model.UserAccount
 import io.tolgee.repository.UploadedImageRepository
 import io.tolgee.util.ImageConverter
+import io.tolgee.util.ImageProcessor
+import org.apache.commons.lang3.RandomStringUtils
 import org.slf4j.LoggerFactory
 import org.springframework.context.annotation.Lazy
 import org.springframework.core.io.InputStreamSource
@@ -22,8 +24,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile
 import java.time.temporal.ChronoUnit
 import java.util.Date
-import java.util.concurrent.ThreadLocalRandom
-import kotlin.streams.asSequence
 
 @Service
 class ImageUploadService(
@@ -37,7 +37,7 @@ class ImageUploadService(
 
   companion object {
     const val UPLOADED_IMAGES_STORAGE_FOLDER_NAME = "uploadedImages"
-    private val IMAGE_CONTENT_TYPES = setOf("image/png", "image/jpeg", "image/gif")
+    private val IMAGE_CONTENT_TYPES = ImageProcessor.SUPPORTED_FORMATS.map { "image/$it" }.toSet()
   }
 
   @Transactional
@@ -50,41 +50,44 @@ class ImageUploadService(
       throw BadRequestException(Message.TOO_MANY_UPLOADED_IMAGES)
     }
 
-    val imageConverter = ImageConverter(image.inputStream)
-    val dimension = imageConverter.originalDimension
+    return ImageConverter(image.inputStream).use { imageConverter ->
+      val dimension = imageConverter.originalDimension
 
-    val uploadedImageEntity =
-      UploadedImage(generateFilename(), userAccount)
-        .apply {
-          extension = "png"
-          originalWidth = dimension.width
-          originalHeight = dimension.height
-          width = imageConverter.targetDimension.width
-          height = imageConverter.targetDimension.height
-          location = info?.location
-        }
+      val uploadedImageEntity =
+        UploadedImage(generateFilename(), userAccount)
+          .apply {
+            extension = "png"
+            originalWidth = dimension.width
+            originalHeight = dimension.height
+            width = imageConverter.targetDimension.width
+            height = imageConverter.targetDimension.height
+            location = info?.location
+          }
 
-    save(uploadedImageEntity)
-    val processedImage = imageConverter.getImage()
-    val processedMiddleSized = imageConverter.getThumbnail(600)
-    val processedThumbnail = imageConverter.getThumbnail(200)
+      save(uploadedImageEntity)
+      val processedImage = imageConverter.getImage()
+      val processedMiddleSized = imageConverter.getThumbnail(600)
+      val processedThumbnail = imageConverter.getThumbnail(200)
 
-    fileStorage.storeFile(uploadedImageEntity.filePath, processedImage.toByteArray())
-    fileStorage.storeFile(uploadedImageEntity.middleSizedFilePath, processedMiddleSized.toByteArray())
-    fileStorage.storeFile(uploadedImageEntity.thumbnailFilePath, processedThumbnail.toByteArray())
+      fileStorage.storeFile(uploadedImageEntity.filePath, processedImage.toByteArray())
+      fileStorage.storeFile(uploadedImageEntity.middleSizedFilePath, processedMiddleSized.toByteArray())
+      fileStorage.storeFile(uploadedImageEntity.thumbnailFilePath, processedThumbnail.toByteArray())
 
-    return uploadedImageEntity
+      uploadedImageEntity
+    }
   }
 
   @Transactional
   fun delete(uploadedImage: UploadedImage) {
     uploadedImageRepository.delete(uploadedImage)
-    val filePath = uploadedImage.filePath
+    val filePaths = with(uploadedImage) { listOf(filePath, middleSizedFilePath, thumbnailFilePath) }
     TransactionSynchronizationManager.registerSynchronization(
       object : TransactionSynchronization {
         override fun afterCommit() {
-          runCatching { fileStorage.deleteFile(filePath) }
-            .onFailure { logger.warn("Could not delete uploaded image file $filePath", it) }
+          filePaths.forEach { filePath ->
+            runCatching { fileStorage.deleteFile(filePath) }
+              .onFailure { logger.warn("Could not delete uploaded image file $filePath", it) }
+          }
         }
       },
     )
@@ -104,15 +107,7 @@ class ImageUploadService(
     }
   }
 
-  private fun generateFilename(): String {
-    val charPool: List<Char> = ('a'..'z') + ('A'..'Z') + ('0'..'9')
-    return ThreadLocalRandom
-      .current()
-      .ints(100L, 0, charPool.size)
-      .asSequence()
-      .map(charPool::get)
-      .joinToString("")
-  }
+  private fun generateFilename(): String = RandomStringUtils.secure().nextAlphanumeric(100)
 
   fun save(image: UploadedImage): UploadedImage {
     return uploadedImageRepository.save(image)

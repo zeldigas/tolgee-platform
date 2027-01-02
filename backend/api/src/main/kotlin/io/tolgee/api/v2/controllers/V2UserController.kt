@@ -27,6 +27,7 @@ import io.tolgee.security.authentication.BypassForcedSsoAuthentication
 import io.tolgee.security.authentication.JwtService
 import io.tolgee.security.authentication.RequiresSuperAuthentication
 import io.tolgee.security.payload.JwtAuthenticationResponse
+import io.tolgee.security.ratelimit.RateLimited
 import io.tolgee.service.EmailVerificationService
 import io.tolgee.service.ImageUploadService
 import io.tolgee.service.TenantService
@@ -87,8 +88,26 @@ class V2UserController(
   }
 
   @Operation(
+    summary = "Cancel email change",
+    description =
+      "Cancels the pending change of currently authenticated user's email address. " +
+        "A user who has not verified their email address yet gets a new verification email to the current address; " +
+        "its link uses callbackUrl when the server has no frontend URL configured.",
+  )
+  @DeleteMapping("/email-change")
+  @BypassEmailVerification
+  fun cancelEmailChange(
+    @RequestParam(required = false) callbackUrl: String?,
+    request: HttpServletRequest,
+  ) {
+    emailVerificationService.cancelEmailChange(authenticationFacade.authenticatedUserEntity, request, callbackUrl)
+  }
+
+  @Operation(
     summary = "Get user info",
-    description = "Returns information about currently authenticated user.",
+    description =
+      "Returns information about currently authenticated user. " +
+        "Every API key can call this endpoint: a project API key gets the user who created it.",
   )
   @GetMapping("")
   @BypassEmailVerification
@@ -104,6 +123,7 @@ class V2UserController(
   @Operation(summary = "Update user", description = "Updates current user's profile information.")
   @OpenApiOrderExtension(2)
   @BypassEmailVerification
+  @RateLimited(limit = 10, refillDurationInMs = 900_000, bucketName = "credentials", isAuthentication = true)
   fun updateUser(
     @RequestBody @Valid
     dto: UserUpdateRequestDto?,
@@ -122,6 +142,7 @@ class V2UserController(
     description = "Updates current user's password. Invalidates all previous sessions upon success.",
   )
   @OpenApiOrderExtension(3)
+  @RateLimited(limit = 10, refillDurationInMs = 900_000, bucketName = "credentials", isAuthentication = true)
   fun updateUserPassword(
     @RequestBody @Valid
     dto: UserUpdatePasswordRequestDto?,
@@ -257,6 +278,7 @@ class V2UserController(
   @Operation(summary = "Updates current user's data.", deprecated = true)
   @OpenApiHideFromPublicDocs
   @BypassEmailVerification
+  @RateLimited(limit = 10, refillDurationInMs = 900_000, bucketName = "credentials", isAuthentication = true)
   fun updateUserOld(
     @RequestBody @Valid
     dto: UserUpdateRequestDto?,
@@ -278,6 +300,7 @@ class V2UserController(
   @Operation(summary = "Get super JWT", description = "Generates new JWT token permitted to sensitive operations")
   @BypassEmailVerification
   @BypassForcedSsoAuthentication
+  @RateLimited(limit = 10, refillDurationInMs = 900_000, bucketName = "credentials", isAuthentication = true)
   fun getSuperToken(
     @RequestBody @Valid
     req: SuperTokenRequest,

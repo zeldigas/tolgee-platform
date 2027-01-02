@@ -57,7 +57,6 @@ Yup.setLocale({
     moreThan: ({ more }) => (
       <T
         keyName="validation_schema_number_more_than_message"
-        defaultValue="Value must be greater than {value}"
         params={{ value: more.toString() }}
       />
     ),
@@ -348,18 +347,8 @@ export class Validation {
       .transform((value, originalValue) =>
         originalValue === '' || originalValue === null ? 0 : value
       )
-      .typeError(() => (
-        <T
-          keyName="validation_must_be_whole_number"
-          defaultValue="Must be a whole number between 0 and 100"
-        />
-      ))
-      .integer(() => (
-        <T
-          keyName="validation_must_be_whole_number"
-          defaultValue="Must be a whole number between 0 and 100"
-        />
-      ))
+      .typeError(() => <T keyName="validation_must_be_whole_number" />)
+      .integer(() => <T keyName="validation_must_be_whole_number" />)
       .min(0)
       .max(100)
       .required(),
@@ -603,12 +592,20 @@ export class Validation {
     return urlPattern.test(value);
   };
 
-  static readonly SSO_PROVIDER_ENABLED = (t: TranslateFunction) =>
+  static readonly SSO_PROVIDER_ENABLED = (
+    t: TranslateFunction,
+    keepsStoredSecret: (tokenUri: string | undefined) => boolean
+  ) =>
     Yup.object().shape({
       force: Yup.boolean().required(),
       clientId: Yup.string().required().max(255),
       domain: Yup.string().required().max(255),
-      clientSecret: Yup.string().required().max(255),
+      clientSecret: Yup.string()
+        .max(255)
+        .when('tokenUri', {
+          is: (tokenUri: string | undefined) => !keepsStoredSecret(tokenUri),
+          then: Yup.string().required(),
+        }),
       authorizationUri: Yup.string()
         .required()
         .max(255)

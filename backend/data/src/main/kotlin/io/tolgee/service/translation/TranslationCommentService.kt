@@ -8,8 +8,10 @@ import io.tolgee.model.enums.TranslationCommentState
 import io.tolgee.model.translation.Translation
 import io.tolgee.model.translation.TranslationComment
 import io.tolgee.repository.translation.TranslationCommentRepository
-import io.tolgee.security.authentication.AuthenticationFacade
+import io.tolgee.service.notification.comment.CommentNotifier
+import io.tolgee.service.security.UserAccountService
 import jakarta.persistence.EntityManager
+import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
@@ -18,8 +20,11 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class TranslationCommentService(
   private val translationCommentRepository: TranslationCommentRepository,
-  private val authenticationFacade: AuthenticationFacade,
   private val entityManager: EntityManager,
+  @Lazy
+  private val commentNotifier: CommentNotifier,
+  @Lazy
+  private val userAccountService: UserAccountService,
 ) {
   @Transactional
   fun create(
@@ -28,14 +33,17 @@ class TranslationCommentService(
     author: UserAccount,
   ): TranslationComment {
     return TranslationComment(
-      text = dto.text,
+      text = withMentionableTokensOnly(dto.text, translation),
       state = dto.state,
       translation = translation,
     ).let {
       it.author = author
-      create(it)
+      create(it).also { comment -> commentNotifier.notify(comment) }
     }
   }
+
+  fun findAllForNotifications(ids: Collection<Long>): List<TranslationComment> =
+    translationCommentRepository.findAllForNotifications(ids)
 
   @Transactional
   fun find(id: Long): TranslationComment? {
@@ -83,9 +91,35 @@ class TranslationCommentService(
     dto: TranslationCommentDto,
     entity: TranslationComment,
   ): TranslationComment {
-    entity.text = dto.text
+    val previousText = entity.text
+    entity.text = withMentionableTokensOnly(dto.text, entity.translation)
     entity.state = dto.state
-    return this.update(entity)
+    return this.update(entity).also { commentNotifier.notifyNewMentions(it, previousText) }
+  }
+
+  private fun withMentionableTokensOnly(
+    text: String,
+    translation: Translation,
+  ): String {
+    val mentionable =
+      userAccountService.findMentionableIds(translation.key.project.id, CommentMentions.userIds(text))
+    return CommentMentions.keepOnly(text, mentionable)
+  }
+
+  fun findMentionedUsersByCommentId(comments: Collection<TranslationComment>): Map<Long, List<UserAccount>> =
+    comments
+      .filter { CommentMentions.userIds(it.text).isNotEmpty() }
+      .groupBy { it.translation.key.project.id }
+      .flatMap { (projectId, projectComments) -> findMentionedUsersByCommentId(projectId, projectComments) }
+      .toMap()
+
+  private fun findMentionedUsersByCommentId(
+    projectId: Long,
+    comments: List<TranslationComment>,
+  ): List<Pair<Long, List<UserAccount>>> {
+    val ids = comments.flatMap { CommentMentions.userIds(it.text) }.toSet()
+    val users = userAccountService.findMentionableUsers(projectId, ids)
+    return comments.map { comment -> comment.id to CommentMentions.userIds(comment.text).mapNotNull { users[it] } }
   }
 
   @Transactional
@@ -122,12 +156,7 @@ class TranslationCommentService(
     translationCommentRepository.saveAll(entities)
   }
 
-  fun update(
-    entity: TranslationComment,
-    updatedBy: UserAccount = authenticationFacade.authenticatedUserEntity,
-  ): TranslationComment {
-    return translationCommentRepository.save(entity)
-  }
+  fun update(entity: TranslationComment): TranslationComment = translationCommentRepository.save(entity)
 
   fun deleteByTranslationIdIn(ids: Collection<Long>) {
     return translationCommentRepository.deleteByTranslationIdIn(ids)

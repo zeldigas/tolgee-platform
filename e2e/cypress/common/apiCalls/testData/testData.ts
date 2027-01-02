@@ -87,6 +87,9 @@ export const patsTestData = generateTestDataObject('pat');
 export const oauth2ConsentTestData = generateTestDataObject('oauth2-consent');
 
 export const goToProjectTestData = generateTestDataObject('go-to-project');
+export const sessionsTestData = generateTestDataObject('sessions');
+
+export const connectedAppsTestData = generateTestDataObject('connected-apps');
 
 export const languagePermissionsData = generateTestDataObject(
   'language-permissions'
@@ -186,6 +189,12 @@ export const translationMemoryTestData =
 export const tmSuggestionsTestData = generateTestDataObject('tm-suggestions');
 
 export const notificationTestData = generateTestDataObject('notification');
+
+export const workNotificationsTestData =
+  generateTestDataObject('work-notifications');
+
+export const commentMentionsTestData =
+  generateTestDataObject('comment-mentions');
 
 export const authProviderChange = generateTestDataObject(
   'auth-provider-change'

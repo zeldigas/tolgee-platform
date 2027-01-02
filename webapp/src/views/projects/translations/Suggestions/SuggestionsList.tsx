@@ -4,7 +4,7 @@ import { PanelHeader } from '../ToolsPanel/common/PanelHeader';
 import { T, useTranslate } from '@tolgee/react';
 import { components } from 'tg.service/apiSchema.generated';
 import { TranslationSuggestion } from './TranslationSuggestion';
-import { MAX_DISPLAYED_SUGGESTIONS } from './SuggestionsFirst';
+import { MAX_DISPLAYED_SUGGESTIONS } from './utils';
 import { useApiMutation } from 'tg.service/http/useQueryApi';
 import { useProject } from 'tg.hooks/useProject';
 import { useTranslationsActions } from '../context/TranslationsContext';
@@ -223,7 +223,6 @@ export const SuggestionsList = ({
             messageService.success(
               <T
                 keyName="suggestion_accepted_other_declined_plural"
-                defaultValue="{declinedCount, plural, one {Suggestion accepted, other variant declined} other {Suggestion accepted, other variants declined (#)}}"
                 params={{ declinedCount: data.declined.length }}
               />
             );

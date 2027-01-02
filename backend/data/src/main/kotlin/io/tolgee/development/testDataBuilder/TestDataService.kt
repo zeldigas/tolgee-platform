@@ -18,9 +18,13 @@ import io.tolgee.development.testDataBuilder.builders.TranslationBuilder
 import io.tolgee.development.testDataBuilder.builders.TranslationMemoryBuilder
 import io.tolgee.development.testDataBuilder.builders.UserAccountBuilder
 import io.tolgee.development.testDataBuilder.builders.UserPreferencesBuilder
+import io.tolgee.development.testDataBuilder.builders.UserSessionBuilder
 import io.tolgee.development.testDataBuilder.builders.slack.SlackUserConnectionBuilder
 import io.tolgee.model.Project
 import io.tolgee.model.activity.ActivityModifiedEntity
+import io.tolgee.model.notifications.Notification
+import io.tolgee.model.notifications.NotificationType
+import io.tolgee.model.translationAgency.TranslationAgency
 import io.tolgee.repository.oauth2.OAuth2GrantRepository
 import io.tolgee.service.TenantService
 import io.tolgee.service.aiReview.AiReviewTextHash
@@ -125,6 +129,8 @@ class TestDataService(
         generateSlugsForOrganizations(builder)
         saveAllUsers(builder)
         saveOrganizationData(builder)
+        builder.data.authAuditEvents.forEach { entityManager.persist(it.self) }
+        builder.data.translationAgencies.forEach { entityManager.persist(it.self) }
       }
 
       executeInNewTransaction(transactionManager) {
@@ -172,6 +178,9 @@ class TestDataService(
   @Transactional
   fun cleanTestData(builder: TestDataBuilder) {
     runBeforeCleanMethodsOfAdditionalSavers(builder)
+    executeInNewTransaction(transactionManager) {
+      builder.data.translationAgencies.forEach { deleteTranslationAgency(it.self.id) }
+    }
     tryUntilItDoesntBreakConstraint {
       executeInNewTransaction(transactionManager) {
         builder.data.userAccounts.forEach {
@@ -201,6 +210,14 @@ class TestDataService(
       }
     }
     runAfterCleanMethodsOfAdditionalSavers(builder)
+  }
+
+  private fun deleteTranslationAgency(id: Long) {
+    val agency = entityManager.find(TranslationAgency::class.java, id) ?: return
+    val permissions = permissionService.getAgencyPermissions(id)
+    permissions.mapNotNull { it.invitation }.forEach { invitationService.delete(it) }
+    permissions.filter { it.invitation == null }.forEach { permissionService.delete(it) }
+    entityManager.remove(agency)
   }
 
   private fun updateLanguageStats(builder: TestDataBuilder) {
@@ -409,6 +426,14 @@ class TestDataService(
     saveSuggestions(builder)
     saveAiReviewRules(builder)
     saveAiReviews(builder)
+    saveNotificationProjectSettings(builder)
+  }
+
+  private fun saveNotificationProjectSettings(builder: ProjectBuilder) {
+    builder.data.notificationProjectSettings.forEach {
+      it.self.languageIds = it.languages?.map { language -> language.id }
+      entityManager.persist(it.self)
+    }
   }
 
   private fun saveAiReviewRules(builder: ProjectBuilder) {
@@ -644,8 +669,10 @@ class TestDataService(
     saveAuthProviderChangeRequests(userAccountBuilders.mapNotNull { it.data.authProviderChangeRequest })
     saveEmailVerifications(userAccountBuilders.mapNotNull { it.data.emailVerification })
     saveUserPats(userAccountBuilders.flatMap { it.data.pats })
+    saveUserSessions(userAccountBuilders.flatMap { it.data.sessions })
     saveUserSlackConnections(userAccountBuilders.flatMap { it.data.slackUserConnections })
     saveUserOAuth2Grants(userAccountBuilders.flatMap { it.data.oauth2Grants })
+    userAccountBuilders.flatMap { it.data.notificationSettings }.forEach { entityManager.persist(it.self) }
   }
 
   private fun saveUserOAuth2Grants(data: List<OAuth2GrantBuilder>) {
@@ -666,6 +693,13 @@ class TestDataService(
     data.forEach { patService.save(it.self) }
   }
 
+  private fun saveUserSessions(data: List<UserSessionBuilder>) {
+    data.forEach {
+      it.self.userAccountId = it.userAccountBuilder.self.id
+      entityManager.persist(it.self)
+    }
+  }
+
   private fun saveUserSlackConnections(data: List<SlackUserConnectionBuilder>) {
     data.forEach {
       entityManager.persist(it.self)
@@ -676,9 +710,15 @@ class TestDataService(
     builder.data.userAccounts
       .flatMap { it.data.notifications }
       .sortedBy { it.self.linkedTask?.name }
-      .forEach {
-        notificationService.notify(it.self)
-      }
+      .forEach { saveNotification(it.self) }
+  }
+
+  private fun saveNotification(notification: Notification) {
+    if (notification.type in NotificationType.WORK_TYPES) {
+      entityManager.persist(notification)
+      return
+    }
+    notificationService.notify(notification)
   }
 
   private fun saveUserPreferences(data: List<UserPreferencesBuilder>) {

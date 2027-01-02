@@ -3,14 +3,17 @@ package io.tolgee.activity
 import io.tolgee.activity.data.ActivityType
 import io.tolgee.activity.data.RevisionType
 import io.tolgee.activity.projectActivity.ActivityViewByRevisionsProvider
+import io.tolgee.activity.projectActivity.BranchScope
 import io.tolgee.activity.projectActivity.ModificationsByRevisionsProvider
 import io.tolgee.activity.projectActivity.ProjectActivityViewByPageableProvider
 import io.tolgee.activity.projectActivity.ProjectActivityViewByRevisionProvider
 import io.tolgee.dtos.queryResults.ActivityRevisionInfo
 import io.tolgee.dtos.queryResults.TranslationHistoryView
 import io.tolgee.events.OnProjectActivityStoredEvent
+import io.tolgee.exceptions.NotFoundException
 import io.tolgee.model.activity.ActivityModifiedEntity
 import io.tolgee.model.activity.ActivityRevision
+import io.tolgee.model.key.Namespace
 import io.tolgee.model.views.activity.ModifiedEntityView
 import io.tolgee.model.views.activity.ProjectActivityView
 import io.tolgee.repository.activity.ActivityModifiedEntityRepository
@@ -48,6 +51,8 @@ class ActivityService(
       return
     }
 
+    assignChangedBranchToEntitiesWithoutBranch(modifiedEntities)
+
     // let's keep the persistent context small
     entityManager.flushAndClear()
 
@@ -56,6 +61,14 @@ class ActivityService(
     persistDescribingRelations(mergedActivityRevision)
     mergedActivityRevision.modifiedEntities = persistModifiedEntities(modifiedEntities)
     applicationContext.publishEvent(OnProjectActivityStoredEvent(this, mergedActivityRevision))
+  }
+
+  private fun assignChangedBranchToEntitiesWithoutBranch(modifiedEntities: ModifiedEntitiesType) {
+    val entities = modifiedEntities.values.flatMap { it.values }
+    val changedBranchId = entities.firstNotNullOfOrNull { it.branchId } ?: return
+    entities
+      .filter { it.branchId == null && it.entityClass in ENTITIES_WITHOUT_OWN_BRANCH }
+      .forEach { it.branchId = changedBranchId }
   }
 
   private fun persistModifiedEntities(modifiedEntities: ModifiedEntitiesType): MutableList<ActivityModifiedEntity> {
@@ -120,6 +133,7 @@ class ActivityService(
     pageable: Pageable,
     branchName: String? = null,
     types: Collection<ActivityType> = ActivityType.entries,
+    viewLanguageIds: Set<Long>?,
   ): Page<ProjectActivityView> {
     val branch = branchService.getActiveNonDefaultBranch(projectId, branchName)
     val defaultBranchId = if (branch == null) branchService.getDefaultBranch(projectId)?.id else null
@@ -130,6 +144,7 @@ class ActivityService(
       branchId = branch?.id,
       defaultBranchId = defaultBranchId,
       types = types,
+      viewLanguageIds = viewLanguageIds,
     ).get()
   }
 
@@ -140,13 +155,28 @@ class ActivityService(
   ): ActivityType? = activityRevisionRepository.find(projectId, revisionId)?.type
 
   @Transactional(readOnly = true)
+  fun isRevisionVisibleInLanguages(
+    revisionId: Long,
+    viewLanguageIds: Set<Long>?,
+  ): Boolean {
+    viewLanguageIds ?: return true
+    return activityModifiedEntityRepository.hasEntityOutsideHiddenLanguages(revisionId, viewLanguageIds) == true
+  }
+
+  @Transactional(readOnly = true)
   fun findPublicContributionsOfUser(
     userId: Long,
     types: Collection<ActivityType>,
     pageable: Pageable,
   ): Page<ProjectActivityView> {
     val revisions = activityRevisionRepository.getPublicContributionsOfUser(userId, types, pageable)
-    val views = ActivityViewByRevisionsProvider(applicationContext, revisions.content).get()
+    val views =
+      ActivityViewByRevisionsProvider(
+        applicationContext,
+        revisions.content,
+        BranchScope.AllActive,
+        viewLanguageIds = null,
+      ).get()
     return PageImpl(views, revisions.pageable, revisions.totalElements)
   }
 
@@ -155,6 +185,8 @@ class ActivityService(
     return ProjectActivityViewByRevisionProvider(
       applicationContext = applicationContext,
       revisionId = revisionId,
+      branchScope = BranchScope.AllActive,
+      viewLanguageIds = null,
     ).get()
   }
 
@@ -163,13 +195,16 @@ class ActivityService(
     projectId: Long,
     revisionId: Long,
     branchName: String? = null,
+    viewLanguageIds: Set<Long>?,
   ): ProjectActivityView? {
+    if (!isRevisionVisibleInLanguages(revisionId, viewLanguageIds)) return null
     val branch = branchService.getActiveNonDefaultBranch(projectId, branchName)
     return ProjectActivityViewByRevisionProvider(
       applicationContext = applicationContext,
       revisionId = revisionId,
       projectId = projectId,
-      branchId = branch?.id,
+      branchScope = BranchScope.singleOrDefault(branch?.id),
+      viewLanguageIds = viewLanguageIds,
     ).get()
   }
 
@@ -191,6 +226,7 @@ class ActivityService(
     pageable: Pageable,
     filterEntityClass: List<String>?,
     branchName: String? = null,
+    viewLanguageIds: Set<Long>?,
   ): Page<ModifiedEntityView> {
     val branch = branchService.getActiveNonDefaultBranch(projectId, branchName)
     val provider =
@@ -201,8 +237,50 @@ class ActivityService(
         pageable,
         filterEntityClass,
         branch?.id,
+        viewLanguageIds,
       )
     return provider.get()
+  }
+
+  @Transactional(readOnly = true)
+  fun findOrganizationActivity(
+    organizationId: Long,
+    types: Collection<ActivityType>,
+    entityClass: String,
+    entityId: Long?,
+    pageable: Pageable,
+  ): Page<ProjectActivityView> {
+    val revisions =
+      activityRevisionRepository.getForOrganization(organizationId, types, entityClass, entityId, pageable)
+    val views =
+      ActivityViewByRevisionsProvider(
+        applicationContext,
+        revisions.content,
+        BranchScope.Default,
+        viewLanguageIds = null,
+      ).get()
+    return PageImpl(views, revisions.pageable, revisions.totalElements)
+  }
+
+  /** Not found unless the revision belongs to the organization, to no project, and is one of the [types]. */
+  @Transactional(readOnly = true)
+  fun getOrganizationRevisionModifications(
+    organizationId: Long,
+    revisionId: Long,
+    types: Collection<ActivityType>,
+    pageable: Pageable,
+    filterEntityClass: List<String>?,
+  ): Page<ModifiedEntityView> {
+    activityRevisionRepository.findForOrganization(organizationId, revisionId, types) ?: throw NotFoundException()
+    return ModificationsByRevisionsProvider(
+      applicationContext,
+      projectId = null,
+      listOf(revisionId),
+      pageable,
+      filterEntityClass,
+      branchId = null,
+      viewLanguageIds = null,
+    ).get()
   }
 
   fun hasModifiedEntitiesOnBranch(
@@ -223,5 +301,9 @@ class ActivityService(
   private fun ActivityRevision.shouldSaveWithoutModification(): Boolean {
     val type = this.type ?: return false
     return type.saveWithoutModification
+  }
+
+  companion object {
+    private val ENTITIES_WITHOUT_OWN_BRANCH = setOf(Namespace::class.simpleName)
   }
 }

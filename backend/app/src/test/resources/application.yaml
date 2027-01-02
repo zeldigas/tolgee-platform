@@ -18,8 +18,6 @@ spring:
           enableDirtyTracking: true
         dialect: io.tolgee.dialects.postgres.CustomPostgreSQLDialect
   mvc:
-    pathmatch:
-      matching-strategy: ant_path_matcher
     converters:
       preferred-json-mapper: jackson
   data:
@@ -49,7 +47,6 @@ tolgee:
     container-name: ${TOLGEE_TEST_PG_MAIN_CONTAINER:tolgee_backend_tests_postgres_main}
     port: ${TOLGEE_TEST_PG_MAIN_PORT:55433}
     stop: false
-  data-path: ./build/test_data
   authentication:
     native-enabled: true
     registrationsAllowed: true
@@ -103,6 +100,10 @@ tolgee:
   batch:
     concurrency: 10
     old-job-cleanup-enabled: false
+  notifications:
+    sweeper-enabled: false
+    summary-enabled: false
+    cleanup-enabled: false
   front-end-url: https://dummy-url.com
   oauth2:
     browser-extension-enabled: true

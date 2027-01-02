@@ -41,6 +41,8 @@ export function useFeatures() {
     BRANCHING: t('billing_subscriptions_branching'),
     QA_CHECKS: t('billing_subscriptions_qa_checks'),
     TRANSLATION_MEMORY: t('billing_subscriptions_translation_memory'),
-    AI_REVIEW: t('billing_subscriptions_ai_review', 'AI review'),
+    AI_REVIEW: t('billing_subscriptions_ai_review'),
+    // Not translated on purpose.
+    EMPTY_HIDDEN_FEATURE: 'EMPTY_HIDDEN_FEATURE',
   } as const satisfies Record<Feature, string>;
 }

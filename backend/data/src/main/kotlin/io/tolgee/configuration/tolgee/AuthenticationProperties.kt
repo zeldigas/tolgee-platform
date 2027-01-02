@@ -119,11 +119,14 @@ class AuthenticationProperties(
   var initialPassword: String? = null,
   @DocProperty(
     description =
-      "Whether image assets should be protected by Tolgee. " +
-        "When enabled, all images are served with an access token valid for\n" +
-        "a set period of time to prevent unauthorized access to images.",
+      "Whether screenshots and uploaded images should be protected by Tolgee. " +
+        "When enabled, they are served with an access token valid for\n" +
+        "a set period of time to prevent unauthorized access to images. " +
+        "When disabled, they can be opened without authentication " +
+        "by anyone who knows or guesses their URL.",
+    defaultExplanation = "`true` when authentication is enabled, `false` otherwise.",
   )
-  var securedImageRetrieval: Boolean = false,
+  var securedImageRetrieval: Boolean? = null,
   @DocProperty(
     description =
       "When enabled, creates Demo project and quick start guide for inital user\n",
@@ -169,6 +172,12 @@ class AuthenticationProperties(
   var blockEmailAliases: Boolean = true,
   @DocProperty(
     description =
+      "Email domains for which `blockEmailAliases` does not apply, so e.g. `foo+test@example.com` can register " +
+        "even when `foo@example.com` already exists. Matched case-insensitively against the domain part of the email.",
+  )
+  var emailAliasesAllowedDomains: MutableList<String> = mutableListOf(),
+  @DocProperty(
+    description =
       "Additional email domains to block from registration, on top of the bundled disposable-domain list. " +
         "Matched case-insensitively against the domain part of the email.",
   )
@@ -181,6 +190,8 @@ class AuthenticationProperties(
   )
   var allowedEmailDomains: MutableList<String> = mutableListOf(),
   @NestedConfigurationProperty
+  var sessionAudit: SessionAuditProperties = SessionAuditProperties(),
+  @NestedConfigurationProperty
   var github: GithubAuthenticationProperties = GithubAuthenticationProperties(),
   @NestedConfigurationProperty
   var google: GoogleAuthenticationProperties = GoogleAuthenticationProperties(),
@@ -190,4 +201,8 @@ class AuthenticationProperties(
   var ssoGlobal: SsoGlobalProperties = SsoGlobalProperties(),
   @NestedConfigurationProperty
   var ssoOrganizations: SsoOrganizationsProperties = SsoOrganizationsProperties(),
-)
+  @NestedConfigurationProperty
+  var adminAccess: AdminAccessProperties = AdminAccessProperties(),
+) {
+  fun shouldSecureImageRetrieval() = securedImageRetrieval ?: enabled
+}

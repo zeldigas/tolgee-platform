@@ -9,7 +9,9 @@ import io.tolgee.model.Pat
 import io.tolgee.model.QuickStart
 import io.tolgee.model.UserAccount
 import io.tolgee.model.UserPreferences
+import io.tolgee.model.UserSession
 import io.tolgee.model.notifications.Notification
+import io.tolgee.model.notifications.NotificationSetting
 import io.tolgee.model.oauth2.OAuth2Grant
 import io.tolgee.model.slackIntegration.SlackUserConnection
 import org.springframework.core.io.ClassPathResource
@@ -28,8 +30,10 @@ class UserAccountBuilder(
     var emailVerification: EmailVerificationBuilder? = null
     var quickStart: QuickStartBuilder? = null
     var pats: MutableList<PatBuilder> = mutableListOf()
+    var sessions: MutableList<UserSessionBuilder> = mutableListOf()
     var slackUserConnections: MutableList<SlackUserConnectionBuilder> = mutableListOf()
     var notifications: MutableList<NotificationBuilder> = mutableListOf()
+    var notificationSettings: MutableList<NotificationSettingBuilder> = mutableListOf()
     var oauth2Grants: MutableList<OAuth2GrantBuilder> = mutableListOf()
   }
 
@@ -73,9 +77,13 @@ class UserAccountBuilder(
 
   fun addPat(ft: FT<Pat>) = addOperation(data.pats, ft)
 
+  fun addSession(ft: FT<UserSession>) = addOperation(data.sessions, ft)
+
   fun addSlackUserConnection(ft: FT<SlackUserConnection>) = addOperation(data.slackUserConnections, ft)
 
   fun addNotification(ft: FT<Notification>) = addOperation(data.notifications, ft)
+
+  fun addNotificationSetting(ft: FT<NotificationSetting>) = addOperation(data.notificationSettings, ft)
 
   fun addOAuth2Grant(ft: FT<OAuth2Grant>) = addOperation(data.oauth2Grants, ft)
 }

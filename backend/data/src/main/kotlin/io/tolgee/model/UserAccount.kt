@@ -6,6 +6,7 @@ import io.tolgee.component.ThirdPartyAuthTypeConverter
 import io.tolgee.model.enums.ProfileVisibility
 import io.tolgee.model.enums.ThirdPartyAuthType
 import io.tolgee.model.enums.UserDisabledBy
+import io.tolgee.model.notifications.SummaryFrequency
 import io.tolgee.model.slackIntegration.SlackConfig
 import io.tolgee.model.slackIntegration.SlackUserConnection
 import io.tolgee.model.task.Task
@@ -118,6 +119,9 @@ data class UserAccount(
   @Column(name = "reset_password_code")
   var resetPasswordCode: String? = null
 
+  @Column(name = "reset_password_code_expiry")
+  var resetPasswordCodeExpiry: Date? = null
+
   @OrderBy("id ASC")
   @OneToMany(mappedBy = "user", orphanRemoval = true)
   var organizationRoles: MutableList<OrganizationRole> = mutableListOf()
@@ -164,6 +168,11 @@ data class UserAccount(
   @Column(name = "profile_visibility", nullable = false)
   @ColumnDefault("'DEFAULT'")
   var profileVisibility: ProfileVisibility = ProfileVisibility.DEFAULT
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "summary_frequency", nullable = false, length = 32)
+  @ColumnDefault("'OFF'")
+  var summaryFrequency: SummaryFrequency = SummaryFrequency.DEFAULT
 
   @OneToMany(mappedBy = "userAccount", fetch = FetchType.LAZY, orphanRemoval = true)
   var slackUserConnection: MutableList<SlackUserConnection> = mutableListOf()

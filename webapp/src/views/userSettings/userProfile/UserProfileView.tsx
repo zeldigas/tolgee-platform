@@ -13,8 +13,11 @@ import { UserProfileFields } from './UserProfileFields';
 import { BaseUserSettingsView } from '../BaseUserSettingsView';
 import { LINKS } from 'tg.constants/links';
 import { messageService } from 'tg.service/MessageService';
+import { tokenService } from 'tg.service/TokenService';
 
 import { DeleteUserButton } from './DeleteUserButton';
+
+type ProfileValues = UserUpdateDTO & { timeZone: string | null };
 
 export const UserProfileView: FunctionComponent<
   React.PropsWithChildren<unknown>
@@ -26,13 +29,28 @@ export const UserProfileView: FunctionComponent<
     method: 'get',
   });
   const user = useUser();
+  const preferences = useApiQuery({
+    url: '/v2/user-preferences',
+    method: 'get',
+  });
+
+  const setTimeZone = useApiMutation({
+    url: '/v2/user-preferences/set-time-zone',
+    method: 'put',
+    invalidatePrefix: '/v2/user-preferences',
+  });
 
   const updateUser = useApiMutation({
     url: '/v2/user',
     method: 'put',
   });
 
-  const handleSubmit = (v: UserUpdateDTO) => {
+  const handleSubmit = async ({ timeZone, ...v }: ProfileValues) => {
+    if (timeZone && timeZone !== preferences.data?.timeZone) {
+      await setTimeZone.mutateAsync({
+        content: { 'application/json': { timeZone, onlyIfEmpty: false } },
+      });
+    }
     if (!v.currentPassword) {
       delete v.currentPassword;
     }
@@ -55,6 +73,10 @@ export const UserProfileView: FunctionComponent<
   const history = useHistory();
   const config = useConfig();
   const isManaged = user?.accountType === 'MANAGED';
+  // useSaveBrowserTimeZoneIfMissing is just saving this zone; a different initial value would reset the edited form
+  const missingTimeZone = tokenService.isDebuggingCustomerAccount()
+    ? null
+    : Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   if (!config.authentication) {
     return <Redirect to={LINKS.AFTER_LOGIN.build()} />;
@@ -78,7 +100,7 @@ export const UserProfileView: FunctionComponent<
           )}
         </Alert>
       )}
-      {user && (
+      {user && preferences.data && (
         <StandardForm
           saveActionLoadable={updateUser}
           customActions={<DeleteUserButton />}
@@ -88,7 +110,8 @@ export const UserProfileView: FunctionComponent<
               email: user.username,
               currentPassword: '',
               profileVisibility: user.profileVisibility,
-            } as UserUpdateDTO
+              timeZone: preferences.data.timeZone ?? missingTimeZone,
+            } as ProfileValues
           }
           validationSchema={Validation.USER_SETTINGS(
             user.accountType,

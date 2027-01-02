@@ -34,13 +34,12 @@ const StyledButton = styled(Button)`
 
 type EmptyMessageTranslation = {
   keyName: TranslationKey;
-  defaultValue?: string;
   params?: Record<string, React.ReactNode>;
 };
 
 type AddFirstResourceMessageProps = {
   title: EmptyMessageTranslation;
-  message: EmptyMessageTranslation;
+  message?: EmptyMessageTranslation;
   button?: EmptyMessageTranslation & {
     dataCy: string;
     onClick?: () => void;
@@ -63,10 +62,12 @@ export const EmptyResourceMessage: React.VFC<AddFirstResourceMessageProps> = ({
           {/* @tolgee-ignore — key is supplied by the caller via the `title` prop */}
           <T {...title} />
         </Typography>
-        <Typography mt={2}>
-          {/* @tolgee-ignore — key is supplied by the caller via the `message` prop */}
-          <T {...message} />
-        </Typography>
+        {message && (
+          <Typography mt={2}>
+            {/* @tolgee-ignore — key is supplied by the caller via the `message` prop */}
+            <T {...message} />
+          </Typography>
+        )}
       </StyledText>
 
       {image && (
@@ -84,11 +85,7 @@ export const EmptyResourceMessage: React.VFC<AddFirstResourceMessageProps> = ({
           onClick={button.onClick}
         >
           {/* @tolgee-ignore — key is supplied by the caller via the `button` prop */}
-          <T
-            keyName={button.keyName}
-            defaultValue={button.defaultValue}
-            params={button.params}
-          />
+          <T keyName={button.keyName} params={button.params} />
         </StyledButton>
       )}
     </StyledCard>

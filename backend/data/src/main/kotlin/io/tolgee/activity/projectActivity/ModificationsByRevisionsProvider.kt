@@ -4,7 +4,6 @@ import io.tolgee.model.activity.ActivityDescribingEntity
 import io.tolgee.model.activity.ActivityModifiedEntity
 import io.tolgee.model.views.activity.ModifiedEntityView
 import io.tolgee.repository.activity.ActivityModifiedEntityRepository
-import io.tolgee.service.security.UserAccountService
 import jakarta.persistence.EntityManager
 import org.springframework.context.ApplicationContext
 import org.springframework.data.domain.Page
@@ -13,15 +12,13 @@ import org.springframework.data.domain.Pageable
 
 class ModificationsByRevisionsProvider(
   private val applicationContext: ApplicationContext,
-  private val projectId: Long,
+  private val projectId: Long?,
   private val revisionIds: List<Long>,
   private val pageable: Pageable,
   private val filterEntityClass: List<String>?,
   private val branchId: Long?,
+  private val viewLanguageIds: Set<Long>?,
 ) {
-  val userAccountService: UserAccountService =
-    applicationContext.getBean(UserAccountService::class.java)
-
   private val activityModifiedEntityRepository: ActivityModifiedEntityRepository =
     applicationContext.getBean(ActivityModifiedEntityRepository::class.java)
 
@@ -64,6 +61,7 @@ class ModificationsByRevisionsProvider(
       filterEntityClass,
       pageable,
       branchId,
+      viewLanguageIds,
     )
   }
 }

@@ -106,7 +106,6 @@ class OrganizationAuthorizationInterceptorTest {
 
   @Test
   fun `it has no effect on endpoints not specific to a single organization`() {
-    Mockito.`when`(requestContextService.getTargetOrganization(any())).thenReturn(null)
     mockMvc.perform(get("/v2/organizations")).andIsOk
   }
 
@@ -140,8 +139,21 @@ class OrganizationAuthorizationInterceptorTest {
   }
 
   @Test
-  fun `it refuses an OAuth token on an organization route that resolves no organization`() {
-    Mockito.`when`(requestContextService.getTargetOrganization(any())).thenReturn(null)
+  fun `it refuses a project API key, whatever the role of the key's user`() {
+    Mockito.`when`(authenticationFacade.isApiAuthentication).thenReturn(true)
+    Mockito.`when`(authenticationFacade.isProjectApiKeyAuth).thenReturn(true)
+    Mockito.`when`(userAccount.role).thenReturn(UserAccount.Role.ADMIN)
+    Mockito.`when`(organizationRoleService.canUserViewStrictOrPublic(1337L, 1337L)).thenReturn(true)
+    Mockito
+      .`when`(organizationRoleService.getOrganizationScopes(1337L, 1337L))
+      .thenReturn(OrganizationRoleType.OWNER.availableScopes.toSet())
+
+    mockMvc.perform(get("/v2/organizations/1337/default-perms")).andIsForbidden
+    mockMvc.perform(get("/v2/organizations/1337/requires-owner")).andIsForbidden
+  }
+
+  @Test
+  fun `it refuses an OAuth token on an organization route without an organization in the path`() {
     Mockito.`when`(authenticationFacade.isApiAuthentication).thenReturn(true)
     Mockito.`when`(authenticationFacade.isOAuthTokenAuth).thenReturn(true)
 

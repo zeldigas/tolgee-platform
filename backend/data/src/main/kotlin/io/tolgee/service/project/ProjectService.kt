@@ -136,7 +136,7 @@ class ProjectService(
   lateinit var translationMemoryManagementService: TranslationMemoryManagementService
 
   @Transactional(readOnly = true)
-  @Cacheable(cacheNames = [Caches.PROJECTS], key = "#id")
+  @Cacheable(cacheNames = [Caches.PROJECTS], key = "#id", unless = "#result == null")
   fun findDto(id: Long): ProjectDto? {
     return projectRepository.find(id)?.let {
       ProjectDto.fromEntity(it)
@@ -501,6 +501,7 @@ class ProjectService(
       userAccountId = authenticationFacade.authenticatedUser.id,
       filters = credentialFilters,
       literalSearch = literalSearch,
+      credentialOrganizationId = authenticationFacade.scopedCredential?.organizationId,
     )
   }
 
@@ -524,6 +525,7 @@ class ProjectService(
     userAccountId: Long,
     filters: ProjectFilters? = ProjectFilters(),
     literalSearch: Boolean = false,
+    credentialOrganizationId: Long? = null,
   ): Page<ProjectWithLanguagesView> {
     val withoutPermittedLanguages =
       projectRepository.findAllPermitted(
@@ -533,6 +535,8 @@ class ProjectService(
         organizationId,
         filters ?: ProjectFilters(),
         literalSearch,
+        credentialOrganizationId,
+        serverRoleSuspended = authenticationFacade.isServerRoleSuspendedFor(userAccountId),
       )
     return addPermittedLanguagesToProjects(withoutPermittedLanguages, userAccountId)
   }

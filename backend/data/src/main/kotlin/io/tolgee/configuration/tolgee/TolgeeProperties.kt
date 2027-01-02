@@ -8,6 +8,7 @@ import io.tolgee.configuration.annotations.AdditionalDocsProperties
 import io.tolgee.configuration.annotations.DocProperty
 import io.tolgee.configuration.tolgee.machineTranslation.LlmProperties
 import io.tolgee.configuration.tolgee.machineTranslation.MachineTranslationProperties
+import io.tolgee.util.validateIpRanges
 import jakarta.annotation.PostConstruct
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.NestedConfigurationProperty
@@ -118,6 +119,8 @@ class TolgeeProperties(
   @NestedConfigurationProperty
   var batch: BatchProperties = BatchProperties(),
   @NestedConfigurationProperty
+  var notifications: NotificationsProperties = NotificationsProperties(),
+  @NestedConfigurationProperty
   var async: AsyncProperties = AsyncProperties(),
   @NestedConfigurationProperty
   var cache: CacheProperties = CacheProperties(),
@@ -168,11 +171,24 @@ class TolgeeProperties(
         "\n\n",
   )
   var backEndUrl: String? = null,
+  @DocProperty(
+    description =
+      "IP addresses or CIDR ranges of the reverse proxies in front of Tolgee. Currently used only by " +
+        "`tolgee.authentication.admin-access.allowed-ips`, which ignores the `X-Forwarded-For` header " +
+        "unless the request comes from one of these proxies. " +
+        "The address of the user is the last one in the header which is not a trusted proxy.\n\n" +
+        ":::warning\n" +
+        "List only addresses of your proxies. Anyone who can connect to Tolgee from a trusted address " +
+        "can pretend to have any IP address.\n" +
+        ":::\n\n",
+  )
+  var trustedProxies: List<String> = listOf(),
   @NestedConfigurationProperty
   var mcp: McpProperties = McpProperties(),
 ) {
   @PostConstruct
   fun validateProperties() {
+    validateIpRanges("tolgee.trusted-proxies", trustedProxies)
     validateNestedProperties(this)
   }
 }

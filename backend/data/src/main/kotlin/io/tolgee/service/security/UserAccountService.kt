@@ -22,6 +22,9 @@ import io.tolgee.exceptions.BadRequestException
 import io.tolgee.exceptions.NotFoundException
 import io.tolgee.exceptions.PermissionException
 import io.tolgee.model.UserAccount
+import io.tolgee.model.enums.AllTokensInvalidatedTrigger
+import io.tolgee.model.enums.AuthAuditEventType
+import io.tolgee.model.enums.Scope
 import io.tolgee.model.enums.ThirdPartyAuthType
 import io.tolgee.model.enums.UserDisabledBy
 import io.tolgee.model.isSupporterOrAdmin
@@ -31,18 +34,23 @@ import io.tolgee.model.views.ExtendedUserAccountInProject
 import io.tolgee.model.views.UserAccountInProjectView
 import io.tolgee.model.views.UserAccountWithOrganizationRoleView
 import io.tolgee.repository.UserAccountRepository
+import io.tolgee.repository.UserSessionRepository
 import io.tolgee.repository.passkey.UserPasskeyRepository
+import io.tolgee.security.authentication.AuthenticationFacade
 import io.tolgee.security.oauth2.OAuth2AuthorizationService
 import io.tolgee.service.AiPlaygroundResultService
 import io.tolgee.service.AvatarService
 import io.tolgee.service.EmailVerificationService
 import io.tolgee.service.notification.NotificationService
+import io.tolgee.service.notification.NotificationSettingsService
 import io.tolgee.service.organization.OrganizationService
+import io.tolgee.service.translation.CommentMentions
 import io.tolgee.util.Logging
 import io.tolgee.util.addMinutes
 import io.tolgee.util.logger
 import jakarta.persistence.EntityManager
 import jakarta.servlet.http.HttpServletRequest
+import org.apache.commons.lang3.StringUtils
 import org.apache.commons.lang3.time.DateUtils
 import org.hibernate.validator.internal.constraintvalidators.bv.EmailValidator
 import org.springframework.beans.factory.annotation.Autowired
@@ -53,6 +61,7 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Pageable
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
@@ -79,6 +88,10 @@ class UserAccountService(
   private val self: UserAccountService,
   @Lazy
   private val mfaService: MfaService,
+  @Lazy
+  private val authAuditService: AuthAuditService,
+  @Lazy
+  private val userSessionRepository: UserSessionRepository,
 ) : Logging {
   @Autowired
   @Lazy
@@ -96,10 +109,22 @@ class UserAccountService(
 
   @Autowired
   @Lazy
+  private lateinit var notificationSettingsService: NotificationSettingsService
+
+  @Autowired
+  @Lazy
   private lateinit var oauth2AuthorizationService: OAuth2AuthorizationService
 
   @Autowired
   private lateinit var userPasskeyRepository: UserPasskeyRepository
+
+  @Autowired
+  @Lazy
+  private lateinit var userSessionService: UserSessionService
+
+  @Autowired
+  @Lazy
+  private lateinit var authenticationFacade: AuthenticationFacade
 
   private val emailValidator = EmailValidator()
 
@@ -193,6 +218,7 @@ class UserAccountService(
   fun createUser(userAccount: UserAccount): UserAccount {
     applicationEventPublisher.publishEvent(OnUserCreated(this, userAccount))
     userAccountRepository.saveAndFlush(userAccount)
+    notificationSettingsService.applyNewAccountSettings(userAccount)
     applicationEventPublisher.publishEvent(OnUserCountChanged(decrease = false, this))
     return userAccount
   }
@@ -230,6 +256,7 @@ class UserAccountService(
 
   private fun deleteWithFetchedData(toDelete: UserAccount) {
     oauth2AuthorizationService.revokeAllForUser(toDelete.id)
+    userSessionRepository.deleteAllByUserAccountId(toDelete.id)
     toDelete.emailVerification?.let {
       entityManager.remove(it)
     }
@@ -305,6 +332,7 @@ class UserAccountService(
     code: String?,
   ): UserAccount {
     userAccount.resetPasswordCode = passwordEncoder.encode(code)
+    userAccount.resetPasswordCodeExpiry = currentDateProvider.date.addMinutes(RESET_PASSWORD_CODE_LIFETIME_MINUTES)
     return userAccountRepository.save(userAccount)
   }
 
@@ -313,26 +341,24 @@ class UserAccountService(
   fun setUserPassword(
     userAccount: UserAccount,
     password: String?,
+    trigger: AllTokensInvalidatedTrigger,
   ): UserAccount {
-    revokeSessionsAndOAuthGrants(userAccount)
-    userAccount.password = passwordEncoder.encode(password)
+    revokeSessionsAndReplacePassword(userAccount, password, trigger, callerRefreshesTokenAfter = false)
     requirePasskeysReviewIfAny(userAccount)
     return userAccountRepository.save(userAccount)
   }
 
-  @Transactional
-  fun isResetCodeValid(
+  fun matchesResetCode(
     userAccount: UserAccount,
     code: String?,
   ): Boolean {
-    return passwordEncoder.matches(code, userAccount.resetPasswordCode)
+    val storedCode = userAccount.resetPasswordCode ?: return false
+    return passwordEncoder.matches(code, storedCode)
   }
 
-  @Transactional
-  @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#result.id")
-  fun removeResetCode(userAccount: UserAccount): UserAccount {
-    userAccount.resetPasswordCode = null
-    return userAccountRepository.save(userAccount)
+  fun isResetCodeExpired(userAccount: UserAccount): Boolean {
+    val expiry = userAccount.resetPasswordCodeExpiry ?: return true
+    return expiry <= currentDateProvider.date
   }
 
   @Transactional
@@ -349,7 +375,7 @@ class UserAccountService(
         ?: throw ValidationException(Message.INVALID_OTP_CODE)
     userAccount.totpKey = key
     userAccount.totpLastUsedTimeStep = matchedStep
-    revokeSessionsAndOAuthGrants(userAccount)
+    revokeSessionsAndOAuthGrants(userAccount, AllTokensInvalidatedTrigger.MFA_ENABLED, callerRefreshesTokenAfter = true)
     val savedUser = userAccountRepository.save(userAccount)
     notifySelf(userAccount, NotificationType.MFA_ENABLED)
     return savedUser
@@ -362,7 +388,11 @@ class UserAccountService(
     userAccount.totpLastUsedTimeStep = null
     // note: if support for more MFA methods is added, this should be only done if no other MFA method is enabled
     userAccount.mfaRecoveryCodes = emptyList()
-    revokeSessionsAndOAuthGrants(userAccount)
+    revokeSessionsAndOAuthGrants(
+      userAccount,
+      AllTokensInvalidatedTrigger.MFA_DISABLED,
+      callerRefreshesTokenAfter = true,
+    )
     val savedUser = userAccountRepository.save(userAccount)
     notifySelf(userAccount, NotificationType.MFA_DISABLED)
     return savedUser
@@ -576,13 +606,28 @@ class UserAccountService(
     val matches = passwordEncoder.matches(dto.currentPassword, userAccount.password)
     if (!matches) throw PermissionException(Message.WRONG_CURRENT_PASSWORD)
 
-    revokeSessionsAndOAuthGrants(userAccount)
-    userAccount.password = passwordEncoder.encode(dto.password)
+    revokeSessionsAndReplacePassword(
+      userAccount,
+      dto.password,
+      AllTokensInvalidatedTrigger.PASSWORD_CHANGE,
+      callerRefreshesTokenAfter = true,
+    )
     userAccount.passwordChanged = true
     requirePasskeysReviewIfAny(userAccount)
     val savedUser = userAccountRepository.save(userAccount)
     notifySelf(userAccount, NotificationType.PASSWORD_CHANGED)
     return savedUser
+  }
+
+  private fun revokeSessionsAndReplacePassword(
+    userAccount: UserAccount,
+    password: String?,
+    trigger: AllTokensInvalidatedTrigger,
+    callerRefreshesTokenAfter: Boolean,
+  ) {
+    revokeSessionsAndOAuthGrants(userAccount, trigger, callerRefreshesTokenAfter)
+    userAccount.password = passwordEncoder.encode(password)
+    userAccount.resetPasswordCode = null
   }
 
   private fun requirePasskeysReviewIfAny(userAccount: UserAccount) {
@@ -615,7 +660,7 @@ class UserAccountService(
       return
     }
 
-    if (!emailValidator.isValid(newEmail, null)) {
+    if (!emailValidator.isValid(newEmail, null) || !StringUtils.isAsciiPrintable(newEmail)) {
       // todo: Allow to specify STANDARD_VALIDATION typed errors to show errors on specific fields
       throw ValidationException(Message.VALIDATION_EMAIL_IS_NOT_VALID)
     }
@@ -630,14 +675,37 @@ class UserAccountService(
   }
 
   @CacheEvict(cacheNames = [Caches.USER_ACCOUNTS], key = "#userAccount.id")
-  fun invalidateTokens(userAccount: UserAccount): UserAccount {
-    revokeSessionsAndOAuthGrants(userAccount)
+  fun invalidateTokens(
+    userAccount: UserAccount,
+    trigger: AllTokensInvalidatedTrigger,
+    callerRefreshesTokenAfter: Boolean = false,
+  ): UserAccount {
+    revokeSessionsAndOAuthGrants(userAccount, trigger, callerRefreshesTokenAfter)
     return userAccountRepository.save(userAccount)
   }
 
-  private fun revokeSessionsAndOAuthGrants(userAccount: UserAccount) {
+  private fun revokeSessionsAndOAuthGrants(
+    userAccount: UserAccount,
+    trigger: AllTokensInvalidatedTrigger,
+    callerRefreshesTokenAfter: Boolean,
+  ) {
     userAccount.tokensValidNotBefore = DateUtils.truncate(currentDateProvider.date, Calendar.SECOND)
+    val caller = authenticationFacade.authenticatedUserOrNull
+    userSessionService.revokeAllLive(
+      userAccountId = userAccount.id,
+      exceptDeviceId =
+        authenticationFacade.deviceIdOrNull.takeIf {
+          callerRefreshesTokenAfter &&
+            caller?.id == userAccount.id
+        },
+      revokedById = caller?.id ?: userAccount.id,
+    )
     oauth2AuthorizationService.revokeAllForUser(userAccount.id)
+    authAuditService.record(
+      type = AuthAuditEventType.ALL_TOKENS_INVALIDATED,
+      userAccountId = userAccount.id,
+      data = mutableMapOf("trigger" to trigger.name),
+    )
   }
 
   private fun publishUserInfoUpdatedEvent(
@@ -802,6 +870,58 @@ class UserAccountService(
 
   fun findActiveView(id: Long): UserAccountView? = userAccountRepository.findActiveView(id)
 
+  fun findMentionable(
+    projectId: Long,
+    search: String?,
+    searchUsername: Boolean,
+    pageable: Pageable,
+  ): PageImpl<UserAccount> {
+    val ids =
+      userAccountRepository.findMentionableUserIds(
+        projectId = projectId,
+        filterId = listOf(),
+        scopes = MENTION_ACCESS.filterMinimalScopeExtended,
+        projectRoles = MENTION_ACCESS.filterMinimalPermissionType,
+        viewLanguageId = null,
+        editLanguageId = null,
+        stateLanguageId = null,
+        search = search?.takeIf { it.isNotBlank() },
+        searchUsername = searchUsername,
+        pageable = PageRequest.of(pageable.pageNumber, pageable.pageSize),
+      )
+    val users = userAccountRepository.findAllById(ids.content).associateBy { it.id }
+    return PageImpl(ids.content.mapNotNull { users[it] }, pageable, ids.totalElements)
+  }
+
+  fun findMentionableUsers(
+    projectId: Long,
+    ids: Set<Long>,
+  ): Map<Long, UserAccount> {
+    val mentionableIds = findMentionableIds(projectId, ids)
+    if (mentionableIds.isEmpty()) return emptyMap()
+    return userAccountRepository.findAllById(mentionableIds).associateBy { it.id }
+  }
+
+  fun findMentionableIds(
+    projectId: Long,
+    ids: Set<Long>,
+  ): Set<Long> {
+    if (ids.isEmpty()) return emptySet()
+    return userAccountRepository
+      .findMentionableUserIdsAmong(
+        projectId = projectId,
+        filterId = listOf(),
+        scopes = MENTION_ACCESS.filterMinimalScopeExtended,
+        projectRoles = MENTION_ACCESS.filterMinimalPermissionType,
+        viewLanguageId = null,
+        editLanguageId = null,
+        stateLanguageId = null,
+        search = null,
+        searchUsername = false,
+        ids = ids,
+      ).toSet()
+  }
+
   fun findWithMinimalPermissions(
     filters: UserAccountPermissionsFilters,
     projectId: Long,
@@ -821,5 +941,15 @@ class UserAccountService(
         pageable,
       )
     return PageImpl(userAccountRepository.findAllById(ids.content), pageable, ids.totalElements)
+  }
+
+  companion object {
+    private const val RESET_PASSWORD_CODE_LIFETIME_MINUTES = 60
+
+    private val MENTION_ACCESS =
+      UserAccountPermissionsFilters().apply {
+        filterMinimalScope =
+          Scope.TRANSLATIONS_VIEW.name
+      }
   }
 }

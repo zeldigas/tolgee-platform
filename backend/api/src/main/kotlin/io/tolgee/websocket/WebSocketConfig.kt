@@ -26,16 +26,24 @@ class WebSocketConfig(
   private val websocketAuthenticationResolver: WebsocketAuthenticationResolver,
   @Lazy
   private val subscribeAuthorizer: WebsocketSubscribeAuthorizer,
+  private val clientIpHandshakeInterceptor: ClientIpHandshakeInterceptor,
+  private val languageFilter: WebsocketLanguageFilter,
 ) : WebSocketMessageBrokerConfigurer,
   Logging {
   override fun configureMessageBroker(config: MessageBrokerRegistry) {
     config.enableSimpleBroker("/")
+    config.configureBrokerChannel().interceptors(languageFilter.sharedPayloadsAttacher)
+  }
+
+  override fun configureClientOutboundChannel(registration: ChannelRegistration) {
+    registration.interceptors(languageFilter.unviewableLanguagesRemover)
   }
 
   override fun registerStompEndpoints(registry: StompEndpointRegistry) {
     registry
       .addEndpoint("/websocket")
       .setAllowedOriginPatterns("*")
+      .addInterceptors(clientIpHandshakeInterceptor)
       .withSockJS()
   }
 
@@ -64,10 +72,13 @@ class WebSocketConfig(
             }
 
             StompCommand.SUBSCRIBE -> {
-              when (subscribeAuthorizer.decide(resolvedAuthentication(accessor), accessor.destination)) {
-                SubscribeDecision.DENY -> null
-                SubscribeDecision.UNAUTHENTICATED -> throw MessagingException("Unauthenticated")
-                SubscribeDecision.ALLOW -> message
+              when (val decision = subscribeAuthorizer.decide(resolvedAuthentication(accessor), accessor.destination)) {
+                SubscribeDecision.Deny -> null
+                SubscribeDecision.Unauthenticated -> throw MessagingException("Unauthenticated")
+                is SubscribeDecision.Allow -> {
+                  rememberViewableLanguages(accessor, decision)
+                  message
+                }
               }
             }
 
@@ -76,6 +87,14 @@ class WebSocketConfig(
         }
       },
     )
+  }
+
+  private fun rememberViewableLanguages(
+    accessor: StompHeaderAccessor,
+    decision: SubscribeDecision.Allow,
+  ) {
+    val languages = decision.viewableLanguages ?: return
+    languageFilter.remember(accessor.sessionId!!, accessor.destination!!, languages)
   }
 
   private fun rememberResolvedAuthentication(

@@ -7,7 +7,6 @@ import {
 } from '@tginternal/editor';
 
 import { useProject } from 'tg.hooks/useProject';
-import { useQaChecksEnabled } from 'tg.ee';
 import { messageService } from 'tg.service/MessageService';
 
 import {
@@ -18,7 +17,7 @@ import {
   usePutTranslation,
 } from 'tg.service/TranslationHooks';
 import { components } from 'tg.service/apiSchema.generated';
-import { MAX_DISPLAYED_SUGGESTIONS } from '../../Suggestions/SuggestionsFirst';
+import { MAX_DISPLAYED_SUGGESTIONS } from '../../Suggestions/utils';
 
 import type { useTranslationsService } from './useTranslationsService';
 import type { useRefsService } from './useRefsService';
@@ -45,6 +44,7 @@ type Props = {
   taskService: ReturnType<typeof useTaskService>;
   branchName?: string;
   allLanguages: LanguageModel[];
+  qaChecksEnabled: boolean;
 };
 
 export type CorrectTranslationParams = {
@@ -89,6 +89,7 @@ export const useEditService = ({
   taskService,
   branchName,
   allLanguages,
+  qaChecksEnabled,
 }: Props) => {
   const {
     position,
@@ -100,7 +101,6 @@ export const useEditService = ({
   } = positionService;
 
   const project = useProject();
-  const qaChecksEnabled = useQaChecksEnabled();
 
   const putKey = usePutKey();
   const putTranslation = usePutTranslation();
@@ -301,6 +301,16 @@ export const useEditService = ({
     return permissions.canSave || permissions.canSuggest;
   };
 
+  const canIgnoreQaIssues = (translationId: number) => {
+    const found = findTranslationInList(
+      translationService.fixedTranslations,
+      translationId
+    );
+    if (!found) return false;
+
+    return getPermissionsForTranslation(found)?.canIgnoreQaIssues ?? false;
+  };
+
   /**
    * Applies a QA correction and saves (or suggests) the translation directly,
    * without opening the editor.
@@ -407,6 +417,7 @@ export const useEditService = ({
   return {
     changeField,
     canEditTranslation,
+    canIgnoreQaIssues,
     correctTranslation,
     setEditValue,
     setEditValueString,

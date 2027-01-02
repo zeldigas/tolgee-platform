@@ -182,6 +182,17 @@ class V2UserControllerTest : AuthorizedControllerTest() {
   }
 
   @Test
+  fun `it refuses a non-ASCII new email`() {
+    val requestDTO =
+      UserUpdateRequestDto(email = "łukasz@example.com", name = "a", currentPassword = initialPassword)
+    val mvcResult = performAuthPut("/v2/user", requestDTO).andIsBadRequest.andReturn()
+    assertThat(mvcResult)
+      .error()
+      .isCustomValidation
+      .hasMessage("validation_email_is_not_valid")
+  }
+
+  @Test
   fun `it validates the password change request data`() {
     val requestDto =
       UserUpdatePasswordRequestDto(
@@ -216,6 +227,32 @@ class V2UserControllerTest : AuthorizedControllerTest() {
       .contains(tolgeeProperties.frontEndUrl.toString())
 
     tolgeeProperties.authentication.needsEmailVerification = oldNeedsVerification
+  }
+
+  @Test
+  fun `it cancels a pending email change`() {
+    val oldNeedsVerification = tolgeeProperties.authentication.needsEmailVerification
+    tolgeeProperties.authentication.needsEmailVerification = true
+    try {
+      val requestDTO =
+        UserUpdateRequestDto(
+          email = "ben@ben.aaa",
+          name = "Ben Ben",
+          currentPassword = initialPassword,
+        )
+      performAuthPut("/v2/user", requestDTO).andIsOk
+      performAuthGet("/v2/user").andIsOk.andAssertThatJson {
+        node("emailAwaitingVerification").isEqualTo("ben@ben.aaa")
+      }
+
+      performAuthDelete("/v2/user/email-change").andIsOk
+
+      performAuthGet("/v2/user").andIsOk.andAssertThatJson {
+        node("emailAwaitingVerification").isNull()
+      }
+    } finally {
+      tolgeeProperties.authentication.needsEmailVerification = oldNeedsVerification
+    }
   }
 
   @Test

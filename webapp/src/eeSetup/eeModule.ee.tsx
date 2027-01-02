@@ -15,6 +15,8 @@ import { PrivateRoute } from '../component/common/PrivateRoute';
 import { LINKS, PARAMS } from '../constants/links';
 import { MyTasksView } from '../ee/task/views/myTasks/MyTasksView';
 import { useGlobalContext } from '../globalContext/GlobalContext';
+import { SessionsSection } from 'tg.ee.module/sessions/SessionsSection';
+import { ConnectedAppsSection } from 'tg.ee.module/connectedApps/ConnectedAppsSection';
 import {
   useConfig,
   useEnabledFeatures,
@@ -131,6 +133,8 @@ export const billingMenuItems = billingModule.billingMenuItems as React.FC<
   React.PropsWithChildren<BillingMenuItemsProps>
 >[];
 export const apps = [SlackApp] as React.FC<React.PropsWithChildren<unknown>>[];
+export const AccountSessions = SessionsSection;
+export const AccountConnectedApps = ConnectedAppsSection;
 
 export const routes = {
   Root: () => {
@@ -238,7 +242,7 @@ export const useAddBatchOperations = () => {
       items: [
         {
           id: 'ai_review',
-          label: t('batch_operations_ai_review', 'AI review'),
+          label: t('batch_operations_ai_review'),
           enabled: canBatchMachine,
           hidden: !aiReviewFeature || !project.useAiReview,
           component: OperationAiReview,
@@ -286,7 +290,7 @@ export const useAddBatchOperations = () => {
       items: [
         {
           id: 'qa_recheck',
-          label: t('batch_operations_rerun_qa_checks', 'Rerun QA checks'),
+          label: t('batch_operations_rerun_qa_checks'),
           divider: true,
           enabled: canEditTranslations,
           hidden: !qaChecksEnabled,

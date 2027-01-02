@@ -34,3 +34,61 @@ describe('EDIT_PROJECT activity title', () => {
     );
   });
 });
+
+describe('IMPORT activity title', () => {
+  const importTitle = (params?: Record<string, number>) =>
+    buildActivity({
+      revisionId: 1,
+      timestamp: 0,
+      type: 'IMPORT',
+      params,
+    } as unknown as ActivityModel).translation?.()?.props;
+
+  it('counts keys when the import created some', () => {
+    expect(importTitle({ KeyCount: 2, TranslationCount: 4 })).toMatchObject({
+      keyName: 'activity_import',
+      params: { KeyCount: 2, TranslationCount: 4 },
+    });
+  });
+
+  it('counts translations when no key was created', () => {
+    expect(importTitle({ KeyCount: 0, TranslationCount: 4 })).toMatchObject({
+      keyName: 'activity_import_translations',
+      params: { TranslationCount: 4 },
+    });
+  });
+
+  it('counts nothing when the import neither created keys nor changed translations', () => {
+    expect(importTitle()?.keyName).toBe('activity_import_data');
+  });
+});
+
+describe('comment activity mentions', () => {
+  const commentActivity = {
+    revisionId: 2,
+    timestamp: 0,
+    type: 'TRANSLATION_COMMENT_ADD',
+    params: { mentionedUsers: [{ id: 8, name: 'Tom Novak' }] },
+    modifiedEntities: {
+      TranslationComment: [
+        {
+          entityId: 1,
+          entityClass: 'TranslationComment',
+          modifications: { text: { old: null, new: '@[user:8] hi!' } },
+          description: { text: '@[user:8] hi!' },
+        },
+      ],
+    },
+  } as unknown as ActivityModel;
+
+  it('shows mentioned people by name', () => {
+    const comment = buildActivity(commentActivity).entities.find(
+      (e) => e.type === 'TranslationComment'
+    );
+    expect(comment?.fields[0].value.new).toBe('@Tom Novak hi!');
+    expect(comment?.references).toContainEqual({
+      type: 'comment',
+      text: '@Tom Novak hi!',
+    });
+  });
+});
